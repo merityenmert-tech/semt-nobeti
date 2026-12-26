@@ -12,14 +12,14 @@ bayrampasa|Bayrampaşa|41.0457|28.9010
 besiktas|Beşiktaş|41.0428|29.0050
 beykoz|Beykoz|41.1340|29.0940
 beylikduzu|Beylikdüzü|41.0010|28.6420
-beyoglu|Beyoğlu|41.0340|28.9780
+beyoglu|Beyoğlu|41.0262|28.9748
 buyukcekmece|Büyükçekmece|41.0210|28.5800
 catalca|Çatalca|41.1435|28.4610
 cekmekoy|Çekmeköy|41.0340|29.1780
 esenler|Esenler|41.0340|28.8910
 esenyurt|Esenyurt|41.0340|28.6800
 eyupsultan|Eyüpsultan|41.0478|28.9338
-fatih|Fatih|41.0082|28.9740
+fatih|Fatih|41.0070|28.9785
 gaziosmanpasa|Gaziosmanpaşa|41.0575|28.9120
 gungoren|Güngören|41.0220|28.8770
 kadikoy|Kadıköy|40.9900|29.0250
@@ -37,14 +37,14 @@ sile|Şile|41.1750|29.6120
 sisli|Şişli|41.0600|28.9870
 tuzla|Tuzla|40.8160|29.3000
 umraniye|Ümraniye|41.0256|29.0963
-uskudar|Üsküdar|41.0260|29.0150
+uskudar|Üsküdar|41.0225|29.0076
 zeytinburnu|Zeytinburnu|40.9940|28.9050"""
 def convert(xml,S,W,N,E,ad):
     KX,KY=111320*math.cos(math.radians((S+N)/2)),110540
     xy=lambda lat,lon:[round((lon-(W+E)/2)*KX,1),round(-(lat-(S+N)/2)*KY,1)]
     root=ET.fromstring(xml)
     nodes={n.get('id'):(float(n.get('lat')),float(n.get('lon'))) for n in root.findall('node')}
-    o={'ad':ad,'w':round((E-W)*KX),'h':round((N-S)*KY),'bina':[],'yol':[],'kiyi':[],'park':[],'nokta':[]}
+    o={'ad':ad,'lat':(S+N)/2,'lon':(W+E)/2,'w':round((E-W)*KX),'h':round((N-S)*KY),'bina':[],'yol':[],'kiyi':[],'park':[],'nokta':[]}
     for n in root.findall('node'):
         t={x.get('k'):x.get('v') for x in n.findall('tag')}
         if t.get('name') and (t.get('historic') or t.get('amenity') in('ferry_terminal','place_of_worship','townhall') or t.get('tourism') or t.get('railway')=='station'):
