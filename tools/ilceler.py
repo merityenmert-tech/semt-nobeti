@@ -3,7 +3,7 @@ import json, math, os, sys, time, urllib.request, urllib.error, xml.etree.Elemen
 D="""adalar|Adalar|40.8743|29.1290
 arnavutkoy|Arnavutköy|41.3452|28.6872
 atasehir|Ataşehir|40.9835|29.1275
-avcilar|Avcılar|40.9756|28.7212
+avcilar|Avcılar|40.9710|28.7215
 bagcilar|Bağcılar|41.0390|28.8567
 bahcelievler|Bahçelievler|41.0006|28.8617
 bakirkoy|Bakırköy|40.9718|28.8740
@@ -66,7 +66,7 @@ os.makedirs('www/harita',exist_ok=True); bad=[]; index=[]
 for line in D.split('\n'):
     kod,ad,lat,lon=line.split('|'); lat,lon=float(lat),float(lon); o=None
     # yalnız kıyıya kaydırılan ilçeler yeniden indirilir
-    if os.path.exists('www/harita/%s.js'%kod) and kod not in 'maltepe bakirkoy zeytinburnu fatih beyoglu avcilar beylikduzu kucukcekmece arnavutkoy'.split(): index.append([kod,ad]); continue
+    if os.path.exists('www/harita/%s.js'%kod) and kod not in 'avcilar'.split(): index.append([kod,ad]); continue
     for k in (1,.75,.55,.4):
         dx,dy=.0045*k,.0032*k; S,W,N,E=lat-dy,lon-dx,lat+dy,lon+dx
         for attempt in range(3):
