@@ -84,6 +84,7 @@ func kur(no: int, silah_turu: String, silah_mesh: Mesh, rakip := false) -> void:
 		if rakip and parca != "head":
 			m.albedo_color *= Color(0.62, 0.42, 0.4)
 		mi.set_surface_override_material(i, m)
+	_techizat("%s%d" % ["rakip" if rakip else "av", no])
 	oynatici = AnimationPlayer.new()
 	model.add_child(oynatici)
 	oynatici.add_animation_library("", animasyonlar(iskelet))
@@ -94,6 +95,27 @@ func kur(no: int, silah_turu: String, silah_mesh: Mesh, rakip := false) -> void:
 	silah.mesh = silah_mesh
 	add_child(silah)
 	oyna("idle", 0.0)
+
+## Blender'da modellenen teçhizat: parça adı hangi kemiğe takılacağını söyler
+const KEMIK := {"kafa": "Bip01 Head", "gogus": "Bip01 Spine2", "dizL": "Bip01 L Calf", "dizR": "Bip01 R Calf"}
+
+func _techizat(ad: String) -> void:
+	var yol := "res://techizat/%s.glb" % ad
+	if not ResourceLoader.exists(yol):
+		return
+	var s: Node = load(yol).instantiate()
+	for p in s.find_children("*", "MeshInstance3D", true, false):
+		var kemik: String = KEMIK[str(p.name)]
+		var t := BoneAttachment3D.new()
+		t.bone_name = kemik
+		iskelet.add_child(t)
+		p.get_parent().remove_child(p)
+		p.owner = null
+		t.add_child(p)
+		# parça modelin bağlanma uzayında çizildi: kemiğin yerine göre kaydırılır
+		p.transform = iskelet.get_bone_global_rest(iskelet.find_bone(kemik)).affine_inverse()
+		p.visibility_range_end = 120.0
+	s.free()
 
 func silah_degistir(t: String, m: Mesh) -> void:
 	tur = t

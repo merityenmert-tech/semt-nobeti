@@ -36,7 +36,7 @@ func dugmeler() -> Dictionary:
 		if oyun.esya.yakin:
 			d["al"] = Rect2(s.x / 2 - 130, s.y / 2 + 70, 260, 56)
 	if oyun.durum != "menu" and oyun.durum != "bitti":
-		d["menu"] = Rect2(350, 8, 100, 44)
+		d["menu"] = Rect2(16, 82, 100, 40)
 	if oyun.durum == "bitti":
 		d["tekrar"] = Rect2(s.x / 2 - 320, s.y / 2 + 40, 300, 90)
 		d["sonraki"] = Rect2(s.x / 2 + 20, s.y / 2 + 40, 300, 90)
