@@ -3,7 +3,7 @@ const KAHRAMAN := [["KAAN",0,"rifle","Timin lideri"],["ELİF",6,"sniper","Keskin
 const SILAH := {"rifle":["Piyade tüfeği",24,0.13,30,90.0,1.6],"sniper":["Keskin nişancı",110,1.1,5,220.0,2.4],"lmg":["Ağır makineli",21,0.1,100,80.0,3.5],"pistol":["Tabanca",26,0.28,15,50.0,1.0],"pompa":["Pompalı",95,0.8,6,32.0,2.6],"av":["Çifte",110,0.55,2,35.0,1.5]}
 const SES := {"rifle":"rifle","lmg":"rifle","sniper":"sniper","pistol":"pistol","pompa":"shotgun","av":"shotgun"}
 
-const ILCE := [["kadikoy","Kadıköy"],["uskudar","Üsküdar"],["besiktas","Beşiktaş"],["sariyer","Sarıyer"],["beykoz","Beykoz"],["eyupsultan","Eyüpsultan"],["adalar","Adalar"],["kartal","Kartal"],["pendik","Pendik"],["tuzla","Tuzla"],["silivri","Silivri"],["buyukcekmece","B.Çekmece"],["sile","Şile"]]
+const ILCE := [["kadikoy","Kadıköy"],["uskudar","Üsküdar"],["besiktas","Beşiktaş"],["sariyer","Sarıyer"],["beykoz","Beykoz"],["eyupsultan","Eyüpsultan"],["adalar","Adalar"],["kartal","Kartal"],["pendik","Pendik"],["tuzla","Tuzla"],["silivri","Silivri"],["buyukcekmece","B.Çekmece"],["sile","Şile"],["maltepe","Maltepe"],["bakirkoy","Bakırköy"],["zeytinburnu","Zeytinburnu"],["fatih","Fatih"],["beyoglu","Beyoğlu"],["avcilar","Avcılar"],["beylikduzu","Beylikdüzü"],["kucukcekmece","K.Çekmece"],["arnavutkoy","Arnavutköy"]]
 static var ilce := "kadikoy"
 static var secili_hava := "acik"
 static var secili_kahraman := 0
@@ -43,9 +43,14 @@ var vapurlar: Array = []
 var silah_mesh := {}
 var sesler := {}
 var heli: Node3D
-var rotor: Node3D
+var esya: Esya
+var zirh := 0.0
+var med := 1
+var bomba := 2
+var yukselis := 0.0
 var parasut: Node3D
 var zaman := 0.0
+var surukle := 0.0  # oyuncu bakışı çevirirken otomatik nişan karışmaz
 var vurus := 0.0
 var hasar := 0.0
 var mesaj := ""
@@ -345,6 +350,13 @@ func basla() -> void:
 	mermi = SILAH[k[2]][3]
 	yedek = mermi * 5
 	can = 100
+	zirh = 75.0 if k[0] == "BARAN" else 0.0
+	med = 1
+	bomba = 2
+	esya = Esya.new()
+	esya.oyun = self
+	add_child(esya)
+	esya.kur()
 	_heli_kur()
 	durum = "heli"
 	var h := _bos_yer(Vector3.ZERO, 0, 100)
@@ -383,26 +395,8 @@ func _kutu(ust: Node3D, boyut: Vector3, yer: Vector3, renk: Color, mesh: Primiti
 	return m
 
 func _heli_kur() -> void:
-	heli = Node3D.new()
+	heli = Heli.new()
 	add_child(heli)
-	var yesil := Color(0.2, 0.24, 0.18)
-	var g := CapsuleMesh.new()
-	g.radius = 1.25
-	g.height = 6.0
-	_kutu(heli, Vector3.ZERO, Vector3(0, 1.7, 0), yesil, g).rotation.x = PI / 2
-	_kutu(heli, Vector3(0.45, 0.5, 5.0), Vector3(0, 2.1, -4.8), yesil)
-	_kutu(heli, Vector3(0.12, 1.7, 0.8), Vector3(0, 3.0, -7.0), yesil)
-	_kutu(heli, Vector3(1.9, 0.8, 1.2), Vector3(0, 2.1, 2.2), Color(0.08, 0.14, 0.2))
-	for x in [-1.1, 1.1]:
-		_kutu(heli, Vector3(0.12, 0.12, 3.6), Vector3(x, 0.2, 0), Color(0.07, 0.07, 0.07))
-	rotor = Node3D.new()
-	rotor.position.y = 3.3
-	heli.add_child(rotor)
-	for i in 4:
-		var kanat := Node3D.new()
-		kanat.rotation.y = i * PI / 2
-		rotor.add_child(kanat)
-		_kutu(kanat, Vector3(0.3, 0.04, 6.0), Vector3(0, 0, 3.1), Color(0.1, 0.1, 0.1))
 
 func atla() -> void:
 	if durum == "heli":
@@ -448,6 +442,7 @@ func _process(dt: float) -> void:
 	mesaj_t -= dt
 	vurus -= dt
 	hasar -= dt
+	surukle -= dt
 	_trafik(dt)
 	hava.izle(kam, dt)
 	if durum == "menu":
@@ -462,8 +457,6 @@ func _process(dt: float) -> void:
 	gir.y += float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
 	gir = gir.limit_length(1.0)
 	var dx := sag * gir.x - f * gir.y
-	if rotor:
-		rotor.rotate_y(dt * 17)
 	if durum == "heli":
 		poz += Vector3(1, 0, 1).normalized() * 11.0 * dt
 		heli.position = poz
@@ -478,7 +471,6 @@ func _process(dt: float) -> void:
 			if heli.position.distance_to(poz) > 400:
 				heli.queue_free()
 				heli = null
-				rotor = null
 	if durum == "atla" or durum == "parasut":
 		var dusus := 6.0 if durum == "parasut" else 30.0
 		poz += dx * (9.0 if durum == "parasut" else 16.0) * dt
@@ -494,6 +486,7 @@ func _process(dt: float) -> void:
 			if dolu(poz.x, poz.z, 0.5):
 				poz = _bos_yer(poz, 0, 20)
 			durum = "yer"
+			esya.inis(poz)
 			if parasut:
 				parasut.queue_free()
 				parasut = null
@@ -501,18 +494,14 @@ func _process(dt: float) -> void:
 			bilgi("İndin. Bölgeyi temizle!")
 		ben.oyna("idle", 0)
 	elif durum == "yer":
-		var hiz := 1.6 if (egik or durbun) else (4.6 if gir.length() > 0.75 else 1.8)
+		var hiz := 2.0 if (egik or durbun) else ((6.6 if ben.tur != "lmg" else 5.6) if gir.length() > 0.7 else 2.6)
 		if hava.tur == "kar":
 			hiz *= 0.85
 		elif hava.tur == "firtina":
 			hiz *= 0.92
 		var eski := poz
 		if gir.length() > 0.12:
-			var d := dx.normalized() * hiz * dt
-			if not dolu(poz.x + d.x, poz.z):
-				poz.x += d.x
-			if not dolu(poz.x, poz.z + d.z):
-				poz.z += d.z
+			_yuru(dx.normalized() * hiz * dt)
 		var gercek := eski.distance_to(poz) / maxf(dt, 0.001)
 		if egik:
 			ben.oyna("crouch", 0)
@@ -524,6 +513,10 @@ func _process(dt: float) -> void:
 			ben.oyna("idle", 0)
 		_silah(dt)
 		_dusman(dt)
+		esya.guncelle(dt)
+		if can <= 0 and durum == "yer":
+			durum = "bitti"
+			bilgi("VURULDUN")
 	ben.position = poz
 	ben.rotation.y = yaw
 	ben.nisan = clampf(egim + 0.05, -0.6, 0.6)
@@ -532,6 +525,21 @@ func _process(dt: float) -> void:
 		parasut.rotation.y = yaw
 	if not sabit_kamera:
 		_kamera(dt)
+
+## duvara çarpınca takılmaz: eksen boyunca, olmazsa köşeden süzülerek geçer
+func _yuru(d: Vector3) -> void:
+	var eski := poz
+	if not dolu(poz.x + d.x, poz.z, 0.28):
+		poz.x += d.x
+	if not dolu(poz.x, poz.z + d.z, 0.28):
+		poz.z += d.z
+	if eski.distance_to(poz) > d.length() * 0.35:
+		return
+	for a in [0.6, -0.6, 1.15, -1.15, 1.5, -1.5]:
+		var e := d.rotated(Vector3.UP, a)
+		if not dolu(poz.x + e.x * 3.0, poz.z + e.z * 3.0, 0.28):
+			poz += e
+			return
 
 func _bakis() -> Vector3:
 	return Vector3(sin(yaw) * cos(egim), sin(egim), cos(yaw) * cos(egim))
@@ -544,9 +552,9 @@ func _kamera(dt: float) -> void:
 	var uzak := 3.4
 	var yana := 0.7
 	if durum == "heli":
-		uzak = 17.0
+		uzak = 14.0
 		yana = 0.0
-		bas.y += 3
+		bas.y += 2
 	elif durum != "yer":
 		uzak = 9.0
 		yana = 0.0
@@ -629,7 +637,7 @@ func _silah(dt: float) -> void:
 			mermi += n
 			yedek -= n
 		return
-	if oto:
+	if oto and (ates_basili or durbun) and surukle <= 0.0:
 		_hedefle(dt)
 	var basili := ates_basili or Input.is_key_pressed(KEY_SPACE)
 	if not basili or bekle > 0:
@@ -704,6 +712,7 @@ func _olum(d: Dictionary, yon: Vector3, vurulan_y: float) -> void:
 	a.oldur(yon, vurulan_y)
 	if dusmanlar.all(func(x): return x.can <= 0):
 		durum = "bitti"
+		_kaydet()
 		bilgi("GÖREV TAMAMLANDI")
 
 func _dusman(dt: float) -> void:
@@ -731,11 +740,7 @@ func _dusman(dt: float) -> void:
 				var tutar := randf() < clampf(0.65 - u * 0.016 - (0.15 if egik else 0.0), 0.08, 0.6)
 				_iz(a.position + Vector3(0, 1.3, 0) + f.normalized() * 0.6, poz + Vector3(0 if tutar else randf_range(-1.5, 1.5), 1.2, 0 if tutar else randf_range(-1.5, 1.5)))
 				if tutar:
-					can -= 7
-					hasar = 0.35
-					if can <= 0:
-						durum = "bitti"
-						bilgi("VURULDUN")
+					yarala(14.0 if d.can > 100 else 7.0)
 		elif u < 75:
 			if d.t <= 0:
 				d.t = randf_range(1.0, 2.0)
@@ -753,6 +758,51 @@ func _dusman(dt: float) -> void:
 					a.rotation.y = lerp_angle(a.rotation.y, atan2(y.x, y.z), minf(1.0, dt * 8))
 					yurur = true
 		a.oyna("walk" if yurur else "idle", 1.5)
+
+func yarala(d: float) -> void:
+	var em := minf(zirh, d * 0.6)
+	zirh -= em
+	can -= d - em
+	hasar = 0.35
+
+func silah_al(t: String) -> void:
+	ben.silah_degistir(t, silah_mesh[t])
+	mermi = SILAH[t][3]
+	yedek = maxi(yedek, SILAH[t][3] * (6 if t == "pistol" else 4))
+	doldur = 0.0
+	bilgi(SILAH[t][0] + " alındı")
+
+func iyiles() -> void:
+	if med > 0 and can < 100:
+		med -= 1
+		can = minf(100.0, can + (70.0 if KAHRAMAN[kahraman][0] == "ZEYNEP" else 40.0))
+
+func tamamlanan() -> Array:
+	var c := ConfigFile.new()
+	c.load("user://kayit.cfg")
+	return c.get_value("oyun", "tamam", [])
+
+func _kaydet() -> void:
+	var t := tamamlanan()
+	if ilce in t:
+		return
+	t.append(ilce)
+	var c := ConfigFile.new()
+	c.set_value("oyun", "tamam", t)
+	c.save("user://kayit.cfg")
+
+func sonraki_ilce() -> void:
+	var t := tamamlanan()
+	var i := 0
+	for n in ILCE.size():
+		if ILCE[n][0] == ilce:
+			i = n
+	for n in range(1, ILCE.size()):
+		var kod: String = ILCE[(i + n) % ILCE.size()][0]
+		if not kod in t:
+			ilce = kod
+			break
+	get_tree().reload_current_scene()
 
 func kalan() -> int:
 	return dusmanlar.filter(func(x): return x.can > 0).size()
@@ -773,13 +823,22 @@ func _kare(ad: String, n := 30) -> void:
 func _sinama() -> void:
 	await _kare("menu", 5)
 	basla()
+	await _kare("heli", 40)
+	sabit_kamera = true
+	kam.fov = 50
+	kam.position = poz + Vector3(9.5, 3.5, 6.0)
+	kam.look_at(poz + Vector3(0, 2.0, -1.2))
+	await _kare("heli_yakin", 3)
+	sabit_kamera = false
+	kam.fov = 62
 	atla()
 	_parasut_ac()
 	poz = _bos_yer(Vector3.ZERO, 0, 60) + Vector3(0, 35, 0)
 	egim = -0.45
 	await _kare("parasut", 4)
 	poz.y = 0
-	await _kare("yer", 20)
+	esya.inis(poz)
+	await _kare("yer", 30)
 	# ölüm: rakip karşıda, yandan izle
 	var y := yaw
 	for a in 24:

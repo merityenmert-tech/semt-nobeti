@@ -14,10 +14,10 @@ func dugmeler() -> Dictionary:
 			d["k%d" % i] = Rect2(40 + (i % 4) * 190, s.y - 250 + (i / 4) * 80, 178, 68)
 		d["basla"] = Rect2(s.x - 330, s.y - 130, 290, 90)
 		for i in oyun.ILCE.size():
-			d["i%d" % i] = Rect2(40 + (i % 7) * 171, 128 + (i / 7) * 52, 163, 46)
+			d["i%d" % i] = Rect2(40 + (i % 8) * 150, 120 + (i / 8) * 46, 144, 42)
 		var hv := ["rastgele", "acik", "bulutlu", "yagmur", "kar", "firtina"]
 		for i in hv.size():
-			d["h_" + hv[i]] = Rect2(40 + i * 171, 252, 163, 42)
+			d["h_" + hv[i]] = Rect2(40 + i * 171, 262, 163, 40)
 	elif oyun.durum == "heli" or oyun.durum == "atla":
 		d["atla"] = Rect2(s.x - 240, s.y - 240, 180, 180)
 	elif oyun.durum == "yer":
@@ -25,9 +25,14 @@ func dugmeler() -> Dictionary:
 		d["egil"] = Rect2(s.x - 360, s.y - 120, 100, 100)
 		d["doldur"] = Rect2(s.x - 240, s.y - 95, 90, 90)
 		d["durbun"] = Rect2(s.x - 340, s.y - 260, 100, 100)
-		d["oto"] = Rect2(s.x - 140, s.y - 370, 100, 100)
+		d["oto"] = Rect2(s.x - 130, s.y - 355, 90, 90)
+		d["can"] = Rect2(s.x / 2 - 260, s.y - 100, 86, 86)
+		d["bomba"] = Rect2(s.x / 2 + 174, s.y - 100, 86, 86)
+		if oyun.esya.yakin:
+			d["al"] = Rect2(s.x / 2 - 130, s.y / 2 + 70, 260, 56)
 	elif oyun.durum == "bitti":
-		d["tekrar"] = Rect2(s.x / 2 - 150, s.y / 2 + 40, 300, 90)
+		d["tekrar"] = Rect2(s.x / 2 - 320, s.y / 2 + 40, 300, 90)
+		d["sonraki"] = Rect2(s.x / 2 + 20, s.y / 2 + 40, 300, 90)
 	return d
 
 func _bas(ad: String) -> void:
@@ -57,6 +62,14 @@ func _bas(ad: String) -> void:
 		oyun.durbun = not oyun.durbun
 	elif ad == "oto":
 		oyun.oto = not oyun.oto
+	elif ad == "can":
+		oyun.iyiles()
+	elif ad == "bomba":
+		oyun.esya.bomba_at()
+	elif ad == "al" and oyun.esya.yakin:
+		oyun.esya.al(oyun.esya.yakin)
+	elif ad == "sonraki":
+		oyun.sonraki_ilce()
 	elif ad == "tekrar":
 		get_tree().reload_current_scene()
 
@@ -90,7 +103,9 @@ func _input(e: InputEvent) -> void:
 			sol_nokta = e.position
 			oyun.hareket = ((e.position - sol_merkez) / 90.0).limit_length(1.0)
 		elif e.index == bak_id:
-			var k := 0.0016 if oyun.durbun else 0.0045
+			var k := 0.0022 if oyun.durbun else 0.0068
+			if e.relative.length() > 2.0:
+				oyun.surukle = 0.35
 			oyun.yaw -= e.relative.x * k
 			oyun.egim = clampf(oyun.egim - e.relative.y * k, -1.1, 0.7)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
@@ -99,6 +114,56 @@ func _input(e: InputEvent) -> void:
 				_bas(ad)
 	elif e is InputEventMouseButton and not e.pressed:
 		oyun.ates_basili = false
+
+var biten: Array = []
+
+func _ready() -> void:
+	biten = oyun.tamamlanan()
+
+func _durbun_cizimi() -> void:
+	var m := size / 2
+	var r := size.y * 0.46
+	draw_arc(m, r + size.x / 2, 0, TAU, 96, Color.BLACK, size.x)
+	draw_line(m - Vector2(r, 0), m + Vector2(r, 0), Color(0, 0, 0, 0.7), 1.5)
+	draw_line(m - Vector2(0, r), m + Vector2(0, r), Color(0, 0, 0, 0.7), 1.5)
+
+## sağ üstte, baktığın yön yukarıda olacak şekilde dönen harita
+func _kucuk_harita() -> void:
+	var R := 96.0
+	var m := Vector2(size.x - R - 18, R + 16)
+	var gorus := 90.0  # yarıçapa sığan metre
+	var k := R / gorus
+	var don: float = oyun.yaw - PI
+	var poz := Vector2(oyun.poz.x, oyun.poz.z)
+	var nokta := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for i in 40:
+		var v := Vector2.from_angle(i * TAU / 40) * R
+		nokta.append(m + v)
+		uv.append((poz + v.rotated(-don) / k + oyun.yarim) / (2.0 * oyun.yarim))
+	draw_colored_polygon(nokta, Color.WHITE, uv, oyun.deniz.zemin)
+	var yer := func(w: Vector3) -> Vector2:
+		return m + ((Vector2(w.x, w.z) - poz) * k).rotated(don).limit_length(R - 5)
+	for e in oyun.esya.liste:
+		var u: float = poz.distance_to(Vector2(e.n.position.x, e.n.position.z))
+		if u < gorus:
+			draw_circle(yer.call(e.n.position), 3.5, Esya.RENK["silah" if oyun.SILAH.has(e.tur) else e.tur])
+	# daralan alanın sınırı
+	var onceki := Vector2.ZERO
+	for i in 73:
+		var a := i * TAU / 72
+		var w: Vector3 = oyun.esya.merkez + Vector3(cos(a), 0, sin(a)) * oyun.esya.yari_cap
+		var q := m + ((Vector2(w.x, w.z) - poz) * k).rotated(don)
+		if i > 0 and q.distance_to(m) < R and onceki.distance_to(m) < R:
+			draw_line(onceki, q, Color(0.75, 0.55, 1.0), 2.5)
+		onceki = q
+	for d in oyun.dusmanlar:
+		if d.can > 0 and (oyun.kalan() <= 5 or poz.distance_to(Vector2(d.n.position.x, d.n.position.z)) < 55):
+			draw_circle(yer.call(d.n.position), 5, Color(1, 0.25, 0.2))
+	if oyun.esya.kutu and not oyun.esya.kutu_alindi:
+		draw_circle(yer.call(oyun.esya.kutu.position), 7, Color(1, 0.85, 0.1))
+	draw_arc(m, R, 0, TAU, 48, Color(1, 1, 1, 0.7), 2.5)
+	draw_colored_polygon(PackedVector2Array([m + Vector2(0, -10), m + Vector2(7, 8), m + Vector2(-7, 8)]), Color(0.3, 0.65, 1.0))
 
 func _yaz(p: Vector2, s: String, boyut := 24, renk := Color.WHITE, orta := false) -> void:
 	var f := get_theme_default_font()
@@ -112,7 +177,14 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	var s := size
-	var ad := {"basla":"GÖREVE BAŞLA","atla":"ATLA" if oyun.durum == "heli" else "PARAŞÜT","ates":"ATEŞ","egil":"EĞİL","doldur":"DOLDUR","durbun":"DÜRBÜN","oto":"OTO\nNİŞAN","tekrar":"TEKRAR OYNA"}
+	var ad := {"basla":"GÖREVE BAŞLA","atla":"ATLA" if oyun.durum == "heli" else "PARAŞÜT","ates":"ATEŞ","egil":"EĞİL","doldur":"DOLDUR","durbun":"DÜRBÜN","oto":"OTO\nNİŞAN","tekrar":"TEKRAR OYNA","sonraki":"SONRAKİ İLÇE","can":"","bomba":"","al":""}
+	if oyun.durum == "yer":
+		ad["can"] = "CAN\n%d" % oyun.med
+		ad["bomba"] = "BOMBA\n%d" % oyun.bomba
+		if oyun.esya.yakin:
+			ad["al"] = "AL: " + oyun.SILAH[oyun.esya.yakin.tur][0]
+	if oyun.durum == "yer" and oyun.durbun and oyun.ben.tur == "sniper":
+		_durbun_cizimi()
 	if oyun.durum == "menu":
 		draw_rect(Rect2(0, s.y - 290, s.x, 290), Color(0.02, 0.04, 0.07, 0.72))
 		draw_rect(Rect2(0, 0, s.x, s.y - 290), Color(0.02, 0.04, 0.07, 0.35))
@@ -135,9 +207,14 @@ func _draw() -> void:
 			else:
 				secili = oyun.ILCE[int(k.substr(1))][0] == oyun.ilce
 				yazi = oyun.ILCE[int(k.substr(1))][1]
+				if oyun.ILCE[int(k.substr(1))][0] in biten:
+					yazi += " ✓"
 			draw_rect(r, Color(0.85, 0.55, 0.1, 0.92) if secili else Color(0.1, 0.13, 0.18, 0.82))
-			_yaz(r.get_center() + Vector2(0, 8), yazi, 21, Color.WHITE, true)
-		elif k == "basla" or k == "tekrar":
+			_yaz(r.get_center() + Vector2(0, 7), yazi, 19, Color.WHITE, true)
+		elif k == "al":
+			draw_rect(r, Color(0.85, 0.55, 0.1, 0.92))
+			_yaz(r.get_center() + Vector2(0, 9), ad[k], 24, Color.WHITE, true)
+		elif k == "basla" or k == "tekrar" or k == "sonraki":
 			draw_rect(r, Color(0.75, 0.1, 0.1, 0.92))
 			_yaz(r.get_center() + Vector2(0, 11), ad[k], 30, Color.WHITE, true)
 		else:
@@ -168,10 +245,13 @@ func _draw() -> void:
 		for v in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			draw_line(m + v * 6, m + v * 16, c, 2)
 		var cubuk := Rect2(s.x / 2 - 150, s.y - 36, 300, 14)
+		draw_rect(Rect2(cubuk.position - Vector2(0, 12), Vector2(300, 8)), Color(0, 0, 0, 0.55))
+		draw_rect(Rect2(cubuk.position - Vector2(0, 12), Vector2(3.0 * oyun.zirh, 8)), Color(0.3, 0.65, 1.0))
+		_kucuk_harita()
 		draw_rect(cubuk, Color(0, 0, 0, 0.55))
 		draw_rect(Rect2(cubuk.position, Vector2(300 * clampf(oyun.can / 100.0, 0, 1), 14)), Color(0.3, 0.85, 0.35) if oyun.can > 35 else Color(0.9, 0.3, 0.2))
 		var bilgi := "Dolduruluyor..." if oyun.doldur > 0 else "%s  %d / %d" % [oyun.SILAH[oyun.ben.tur][0], oyun.mermi, oyun.yedek]
-		_yaz(Vector2(s.x / 2, s.y - 50), bilgi, 22, Color.WHITE, true)
+		_yaz(Vector2(s.x / 2, s.y - 58), bilgi, 22, Color.WHITE, true)
 	if oyun.mesaj_t > 0 or oyun.durum == "bitti":
 		_yaz(Vector2(s.x / 2, s.y / 2 - 40 if oyun.durum == "bitti" else 56), oyun.mesaj, 44 if oyun.durum == "bitti" else 26, Color(1, 0.85, 0.3), true)
 	if oyun.hasar > 0:

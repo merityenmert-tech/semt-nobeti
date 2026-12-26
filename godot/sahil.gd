@@ -1,8 +1,8 @@
 # Kara ağı, kıyı (rıhtım / kayalık / kumsal) ve alçakta duran gerçek deniz yüzeyi
 class_name Sahil
 const DENIZ := -1.1
-const TIP := {"sile":"kumsal","silivri":"kumsal","buyukcekmece":"kumsal","kartal":"kayalik","pendik":"kayalik","tuzla":"kayalik","adalar":"kayalik"}
-const DALGA := {"sile":1.5,"sariyer":0.8,"beykoz":0.8,"besiktas":0.8,"uskudar":0.85,"eyupsultan":0.3}
+const TIP := {"arnavutkoy":"kumsal","avcilar":"kumsal","beylikduzu":"kumsal","maltepe":"kayalik","bakirkoy":"kayalik","zeytinburnu":"kayalik","kucukcekmece":"kayalik","sile":"kumsal","silivri":"kumsal","buyukcekmece":"kumsal","kartal":"kayalik","pendik":"kayalik","tuzla":"kayalik","adalar":"kayalik"}
+const DALGA := {"arnavutkoy":1.5,"sile":1.5,"sariyer":0.8,"beykoz":0.8,"besiktas":0.8,"uskudar":0.85,"eyupsultan":0.3}
 const H2 := 2.0
 
 static func _ucgen(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
@@ -284,4 +284,4 @@ static func kur(oyun) -> Dictionary:
 		p.material = sm
 		var m: MeshInstance3D = oyun._ekle(p, false)
 		m.position = Vector3(q[0], DENIZ, q[1])
-	return {"su": sm, "dalga": DALGA.get(oyun.ilce, 1.0), "var": parcalar.size() > 0}
+	return {"zemin": zm.get_shader_parameter("zemin"), "su": sm, "dalga": DALGA.get(oyun.ilce, 1.0), "var": parcalar.size() > 0}
