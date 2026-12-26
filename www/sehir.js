@@ -100,9 +100,22 @@ function arac(renk,taksi){const P=Parca(),CAM='#1c2b38';
  P.box(0,.62,2.17,.28,.08,.02,'#15171a');P.box(0,.43,2.1,.72,.09,.08,'#24272c');P.box(0,.45,-2.11,.72,.1,.08,'#24272c');P.box(0,.62,-2.2,.26,.065,.01,'#f2f2f2');P.box(0,.48,2.2,.26,.065,.01,'#f2f2f2');
  if(taksi){P.box(0,1.57,-.25,.28,.09,.13,'#ffd21a');P.box(0,1.57,-.11,.2,.045,.008,'#111111');for(const x of[-.892,.892])for(let i=0;i<9;i++)P.box(x,.74,-.9+i*.16,.005,.04,.04,i%2?'#111111':'#f4f4f4')}
  return P.a}
-function vapur(){const P=Parca();P.box(0,1,0,4,1.3,13,'#f2f0ea');P.box(0,.1,0,4.15,.35,13.3,'#7a241e');P.lathe(0,13,[[4,-.2],[4,2.3],[0,2.3]],'#f2f0ea',16);P.lathe(0,-13,[[4,-.2],[4,2.3],[0,2.3]],'#f2f0ea',16);P.box(0,3.3,-1,3.4,1,10,'#f2f0ea');P.box(0,5,-2,2.6,.75,6,'#f2f0ea');
- for(let z=-9;z<=7;z+=1.6)for(const x of[-3.42,3.42])P.box(x,3.35,z,.03,.5,.55,'#24333f');for(let z=-10;z<=10;z+=1.5)for(const x of[-4.02,4.02])P.box(x,1.3,z,.03,.4,.5,'#24333f');
- P.lathe(0,-2,[[1.1,5.7],[.95,8.4],[0,8.4]],'#f0b323',14);P.lathe(0,-2,[[1.02,7.6],[.99,8.45]],'#15161a',14);P.box(0,8.2,6,.07,3,.07,'#555555');P.box(.8,10.6,6,.75,.5,.03,'#e30a17');return P.a}
+function vapur(){const P=Parca(),BEYAZ='#eef0ee',CAM='#22384a';
+ const kesit=([z,w])=>{const h=[[w*.72,-.3],[w*.93,.35],[w,.85],[w,2.1],[w*1.04,2.3]];return[...h.map(([x,y])=>[x,y,z]),[0,2.3,z],...h.slice().reverse().map(([x,y])=>[-x,y,z])]};
+ const g=[[-21,.15],[-19.5,2],[-16,3.8],[-10,4.7],[0,4.9],[10,4.7],[16,3.8],[19.5,2],[21,.15]];
+ yuzey(P,g.map(kesit),(i,j)=>j<1?'#7a241e':j<2||j>8?(j<2?'#14171c':'#14171c'):BEYAZ,3);
+ const kat=(y,hy,w,uz,cam)=>{P.box(0,y,0,w,hy,uz,BEYAZ);for(const s of[-1,1]){for(let z=-uz+.8;z<uz-.3;z+=1.25)P.box(s*(w+.02),y+.12,z,.02,hy*.55,.46,CAM);for(let x=-w+.7;x<w-.3;x+=1.2)P.box(x,y+.12,s*(uz+.02),.44,hy*.55,.02,CAM)}P.box(0,y+hy+.08,0,w+.45,.08,uz+.5,cam||'#d9dcda')};
+ kat(3.35,.95,3.9,14);kat(5.3,.85,3,10.5);
+ for(const y of[4.5,6.35])for(const s of[-1,1]){const w=y<5?4.3:3.4,uz=y<5?14.4:10.9;for(let z=-uz;z<=uz;z+=1.2)P.box(s*w,y+.4,z,.035,.42,.035,'#f7f7f5');P.box(s*w,y+.82,0,.045,.04,uz,'#8a5a32')}
+ for(const s of[-1,1]){P.box(0,7.05,s*8,1.7,.65,1.4,BEYAZ);P.box(0,7.2,s*8,1.73,.32,1.43,CAM);P.box(0,7.8,s*8,1.95,.09,1.65,'#d9dcda')}
+ P.lathe(0,-1.5,[[1.25,6.3],[1.05,9.6],[0,9.6]],'#f2a51e',18);P.lathe(0,-1.5,[[1.13,8.7],[1.08,9.68],[0,9.68]],'#15161a',18);P.lathe(0,2.6,[[.8,6.3],[.68,8.8],[0,8.8]],'#f2a51e',14);P.lathe(0,2.6,[[.73,8.2],[.7,8.86],[0,8.86]],'#15161a',14);
+ for(const s of[-1,1]){for(const z of[-5,4]){P.box(s*3.65,6.75,z,.55,.33,1.6,'#e8641e');P.box(s*3.65,7.14,z,.5,.06,1.4,BEYAZ)}for(let z=-12;z<=12;z+=6)P.lathe(s*4.93,z,[[.001,1.2],[.32,1.3],[.32,1.75],[.001,1.85]],'#d92d20',8)}
+ P.box(0,9.6,8,.07,1.7,.07,'#555a60');P.box(0,9.6,-8,.07,1.7,.07,'#555a60');P.box(.7,10.9,-8,.66,.42,.025,'#e30a17');P.box(.55,10.9,-7.97,.17,.17,.01,'#ffffff');P.box(.63,10.9,-7.96,.13,.13,.01,'#e30a17');
+ return P.a}
+/* köpüklü dümen suyu: arkaya doğru yayılıp seyrekleşir */
+function iz(){const P=Parca();let r=7;const R=()=>(r=(r*16807)%2147483647)/2147483647;
+ for(let i=0;i<520;i++){const u=Math.pow(R(),1.4),z=-19-u*42,yan=1.5+u*9,x=(R()<.6?(R()<.5?-1:1)*(yan*(.8+R()*.3)):(R()-.5)*yan),k=(1-u)*.5+.1,c=R()<.6?'#dfe9ec':'#a9c4cc';
+  P.tri([x-k,.06,z],[x+k*R(),.06,z+k*2],[x+k,.06,z-k],[0,1,0],col(c))}return P.a}
 function marti(){const P=Parca(),c=col('#f4f4f2'),d=col('#4a4f55');P.tri([0,0,.35],[-.1,0,-.3],[.1,0,-.3],[0,1,0],c);for(const s of[-1,1]){P.tri([0,0,.15],[s*.75,.18,-.05],[0,0,-.12],[0,1,0],c);P.tri([s*.75,.18,-.05],[s*1.15,.1,-.28],[s*.5,.1,-.1],[0,1,0],d)}return P.a}
 
 /* ---------- canlı şehir: park etmiş ve giden araçlar, vapur, martılar ---------- */
@@ -112,25 +125,45 @@ function makeHayat(){
  const genis={primary:14,secondary:12,tertiary:10,residential:7,unclassified:7,pedestrian:8,living_street:7};
  const bos=(x,z,r)=>{for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){const k=gi(x+dx,z+dz);if(k<0||solid[k])return false}return true};
  const park=[];let n=0;
- for(const y of roads){if(y.t=='pedestrian')continue;let d=20;for(let i=0;i<y.p.length-1&&park.length<60;i++){const a=y.p[i],b=y.p[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);d+=l;if(d<34||l<8)continue;d=0;
+ for(const y of roads){if(y.t=='pedestrian'||HARITA.ad=='Adalar')continue;let d=20;for(let i=0;i<y.p.length-1&&park.length<60;i++){const a=y.p[i],b=y.p[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);d+=l;if(d<34||l<8)continue;d=0;
   const ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l,o=((genis[y.t]||7)/2-.6)*(n%2?1:-1),x=(a[0]+b[0])/2-uz*o,z=(a[1]+b[1])/2+ux*o;n++;
   if(!bos(x,z,3))continue;park.push({x,z,yaw:Math.atan2(ux,uz),m:meshes[n%5]});
   for(let s=-1.8;s<=1.8;s+=.6)for(const w of[-.6,0,.6]){const k=gi(x+ux*s-uz*w,z+uz*s+ux*w);if(k>=0){solid[k]=1;tall[k]=1.45}}}}
- const uzun=roads.map(y=>{const s=[0];for(let i=1;i<y.p.length;i++)s.push(s[i-1]+Math.hypot(y.p[i][0]-y.p[i-1][0],y.p[i][1]-y.p[i-1][1]));return{p:y.p,s,l:s.at(-1)}}).sort((a,b)=>b.l-a.l).slice(0,9);
- const giden=uzun.filter(y=>y.l>60).map((y,i)=>({y,d:rnd(0,y.l),yon:i%2?1:-1,m:meshes[i%5],x:0,z:0,yaw:0}));
- /* açık suda vapurlar */
- const su=[];for(let t=0;t<1500&&su.length<2;t++){const x=rnd(-HW,HW),z=rnd(-HH,HH);let ok=true;for(let a=0;a<6.28&&ok;a+=.5)for(const r of[0,18,34]){const k=gi(x+Math.cos(a)*r,z+Math.sin(a)*r);if(k<0||!water[k]){ok=false;break}}if(ok&&su.every(s=>Math.hypot(s.x-x,s.z-z)>120))su.push({x,z})}
- const kus=Array.from({length:18},(_,i)=>{const s=su.length&&i%3?su[i%su.length]:{x:rnd(-150,150),z:rnd(-150,150)};return{x:s.x,z:s.z,r:rnd(8,30),h:rnd(16,34),w:rnd(.2,.5)*(i%2?1:-1),f:rnd(0,6)}});
- return{park,giden,su,
- guncelle(dt,engel){for(const c of giden){const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw);
-   if(!engel.some(o=>{const dx=o.x-c.x,dz=o.z-c.z,i=dx*fx+dz*fz;return i>0&&i<8&&Math.abs(dx*fz-dz*fx)<2})){c.d+=c.yon*7*dt;if(c.d>c.y.l){c.d=c.y.l;c.yon=-1}if(c.d<0){c.d=0;c.yon=1}}
-   const{p,s}=c.y;let i=1;while(i<s.length-1&&s[i]<c.d)i++;const a=p[i-1],b=p[i],l=s[i]-s[i-1]||1,t=(c.d-s[i-1])/l,ux=(b[0]-a[0])/l*c.yon,uz=(b[1]-a[1])/l*c.yon;
-   c.x=a[0]+(b[0]-a[0])*t-uz*1.6;c.z=a[1]+(b[1]-a[1])*t+ux*1.6;c.yaw=Math.atan2(ux,uz)}},
+ /* akan trafik: yol ağında sağ şeritten gider, kavşakta döner, öndeki araca ve insana yol verir */
+ const dugum=new Map(),kenar=[];const D=p=>{const k=p[0]+','+p[1];let d=dugum.get(k);if(!d){d={x:p[0],z:p[1],k:[]};dugum.set(k,d)}return d};
+ let boy=0;for(const y of roads){if(y.t=='pedestrian')continue;for(let i=0;i<y.p.length-1;i++){const a=D(y.p[i]),b=D(y.p[i+1]),l=Math.hypot(b.x-a.x,b.z-a.z);if(l<.5||suMu((a.x+b.x)/2,(a.z+b.z)/2)&&y.t=='living_street')continue;a.k.push(b);b.k.push(a);boy+=l;if(Math.abs(a.x)<HW+40&&Math.abs(a.z)<HH+40)kenar.push([a,b,l])}}
+ const ada=HARITA.ad=='Adalar',adet=!kenar.length?0:ada?4:Math.max(10,Math.min(46,boy/90|0));
+ const koy=(c,cx,cz,r0,r1)=>{for(let t=0;t<60;t++){const e=kenar[Math.random()*kenar.length|0],ters=Math.random()<.5,a=e[ters?1:0],b=e[ters?0:1],s=Math.random()*e[2],x=a.x+(b.x-a.x)*s/e[2],z=a.z+(b.z-a.z)*s/e[2],r=Math.hypot(x-cx,z-cz);
+   if(t<59&&(r<r0||r>r1||giden.some(o=>o!=c&&Math.hypot(o.x-x,o.z-z)<12)))continue;c.a=a;c.b=b;c.s=s;c.yaw=Math.atan2(b.x-a.x,b.z-a.z);c.x=x-Math.cos(c.yaw)*1.6;c.z=z+Math.sin(c.yaw)*1.6;return}};
+ const giden=[];for(let i=0;i<adet;i++){const c={m:meshes[i%5],hiz:rnd(6,10),v:6,x:1e9,z:1e9};giden.push(c);koy(c,0,0,15,230)}
+ /* vapurlar: açık suda gidip gelen uzun hatlar */
+ const acik=(x,z)=>[[0,0],[24,0],[-24,0],[0,24],[0,-24],[17,17],[-17,-17],[17,-17],[-17,17]].every(([a,b])=>suMu(x+a,z+b));
+ const hat=[];if(HARITA.kiyi.length){const ad=[];for(let t=0;t<900;t++){const x=rnd(-HW*1.3,HW*1.3),z=rnd(-HH*1.3,HH*1.3),a=rnd(0,6.283);if(!acik(x,z))continue;const fx=Math.sin(a),fz=Math.cos(a);let l=0;while(l<320&&acik(x+fx*(l+12),z+fz*(l+12)))l+=12;if(l>=36)ad.push({x,z,fx,fz,l,pu:Math.min(l,240)-Math.hypot(x+fx*l/2,z+fz*l/2)*.6})}
+  ad.sort((a,b)=>b.pu-a.pu);for(const h of ad){const mx=h.x+h.fx*h.l/2,mz=h.z+h.fz*h.l/2;if(hat.every(o=>Math.hypot(o.x+o.fx*o.l/2-mx,o.z+o.fz*o.l/2-mz)>130))hat.push(h);if(hat.length==3)break}}
+ const IZ=mkbuf(new Float32Array(iz()));
+ const kus=Array.from({length:18},(_,i)=>{const h=hat.length&&i%3?hat[i%hat.length]:null,s=h?{x:h.x+h.fx*h.l/2,z:h.z+h.fz*h.l/2}:{x:rnd(-150,150),z:rnd(-150,150)};return{x:s.x,z:s.z,r:rnd(8,30),h:rnd(16,34),w:rnd(.2,.5)*(i%2?1:-1),f:rnd(0,6)}});
+ return{park,giden,hat,
+ guncelle(dt,engel){const ben=engel[0];for(const c of giden){const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw);let hedef=c.hiz;
+   for(const o of engel){if(o.y>3)continue;const dx=o.x-c.x,dz=o.z-c.z,i=dx*fx+dz*fz;if(i>0&&i<9&&Math.abs(dx*fz-dz*fx)<2)hedef=Math.min(hedef,Math.max(0,(i-4)*2))}
+   for(const o of giden){if(o==c)continue;const dx=o.x-c.x,dz=o.z-c.z,i=dx*fx+dz*fz;if(i>0&&i<11&&Math.abs(dx*fz-dz*fx)<1.8&&Math.cos(o.yaw-c.yaw)>.5)hedef=Math.min(hedef,Math.max(0,(i-6)*1.6))}
+   c.v+=(hedef-c.v)*Math.min(1,dt*3.5);c.s+=c.v*dt;
+   let l=Math.hypot(c.b.x-c.a.x,c.b.z-c.a.z);while(c.s>l){c.s-=l;const se=c.b.k.filter(n=>n!=c.a),n=se.length?se[Math.random()*se.length|0]:c.a;c.a=c.b;c.b=n;l=Math.hypot(n.x-c.a.x,n.z-c.a.z)||1}
+   const ux=(c.b.x-c.a.x)/l,uz=(c.b.z-c.a.z)/l,tx=c.a.x+ux*c.s-uz*1.6,tz=c.a.z+uz*c.s+ux*1.6,k=Math.min(1,dt*7);c.x+=(tx-c.x)*k;c.z+=(tz-c.z)*k;
+   let da=Math.atan2(ux,uz)-c.yaw;da=Math.atan2(Math.sin(da),Math.cos(da));c.yaw+=da*Math.min(1,dt*6);
+   if(!ada&&Math.hypot(c.x-ben.x,c.z-ben.z)>230)koy(c,ben.x,ben.z,90,200)}},
  ciz(t,cx,cz){const yakin=(o,d)=>Math.hypot(o.x-cx,o.z-cz)<d;
   for(const c of park)if(yakin(c,150))put(c.m,c.x,0,c.z,c.yaw);
   for(const c of giden)if(yakin(c,220))put(c.m,c.x,0,c.z,c.yaw);
-  su.forEach((s,i)=>{const a=t*.08*(i?-1:1)+i*3;put(VAPUR,s.x+Math.cos(a)*16,Math.sin(t*1.1+i)*.12,s.z+Math.sin(a)*16,Math.atan2(-Math.sin(a)*(i?-1:1),Math.cos(a)*(i?-1:1)))});
+  hat.forEach((h,i)=>{const tur=((t*5+i*90)%(2*h.l)),ileri=tur<h.l,d=ileri?tur:2*h.l-tur,x=h.x+h.fx*d,z=h.z+h.fz*d,yaw=Math.atan2(h.fx,h.fz)+(ileri?0:Math.PI),y=Math.sin(t*1.1+i*2)*.1;
+   put(VAPUR,x,y,z,yaw);put(IZ,x,Math.sin(t*3+i)*.015,z,yaw)});
   for(const k of kus){const a=t*k.w+k.f;put(MARTI,k.x+Math.cos(a)*k.r,k.h+Math.sin(t*.7+k.f)*2,k.z+Math.sin(a)*k.r,Math.atan2(-Math.sin(a)*Math.sign(k.w),Math.cos(a)*Math.sign(k.w)),0,0,0,0,1.2+.15*Math.sin(t*7+k.f))}}}}
+
+/* ---------- ufuk: harita dışındaki karada devam eden şehir silueti ---------- */
+function makeUfuk(){const P=Parca(),renk=['#d9c7a3','#c9b9a8','#e2d6bd','#b98a72','#cfd3d0','#d8b45f','#a9b8bd'];let r=11;const R=()=>(r=(r*16807)%2147483647)/2147483647;
+ for(let x=-640;x<640;x+=26)for(let z=-640;z<640;z+=26){if(Math.abs(x)<HW+14&&Math.abs(z)<HH+14)continue;const px=x+R()*10,pz=z+R()*10,w=4+R()*5,d=4+R()*5,h=3+R()*R()*9;
+  if(R()<.22||[[0,0],[14,0],[-14,0],[0,14],[0,-14]].some(([a,b])=>suMu(px+a,pz+b)))continue;
+  P.box(px,h,pz,w,h,d,renk[R()*renk.length|0],0,20);P.box(px,h*2+.35,pz,w+.3,.35,d+.3,R()<.65?'#b5563a':'#8d8f91',0,21)}
+ return P.a}
 
 /* ---------- gökyüzü ---------- */
 function makeGok(){const P=prog(`out vec2 s;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);s=p;gl_Position=vec4(p,0.,1.);}`,

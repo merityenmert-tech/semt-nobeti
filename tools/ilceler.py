@@ -1,17 +1,17 @@
 # 39 ilçenin merkezinden gerçek harita kesiti indirir: www/harita/<kod>.js  (© OpenStreetMap katkıcıları, ODbL)
 import json, math, os, sys, time, urllib.request, urllib.error, xml.etree.ElementTree as ET
 D="""adalar|Adalar|40.8743|29.1290
-arnavutkoy|Arnavutköy|41.1862|28.7395
+arnavutkoy|Arnavutköy|41.1848|28.7405
 atasehir|Ataşehir|40.9835|29.1275
 avcilar|Avcılar|40.9797|28.7216
 bagcilar|Bağcılar|41.0390|28.8567
 bahcelievler|Bahçelievler|41.0006|28.8617
 bakirkoy|Bakırköy|40.9783|28.8743
-basaksehir|Başakşehir|41.0936|28.8020
+basaksehir|Başakşehir|41.1075|28.8025
 bayrampasa|Bayrampaşa|41.0457|28.9010
 besiktas|Beşiktaş|41.0428|29.0050
 beykoz|Beykoz|41.1340|29.0940
-beylikduzu|Beylikdüzü|41.0010|28.6420
+beylikduzu|Beylikdüzü|40.9885|28.6430
 beyoglu|Beyoğlu|41.0262|28.9748
 buyukcekmece|Büyükçekmece|41.0210|28.5800
 catalca|Çatalca|41.1435|28.4610
@@ -29,7 +29,7 @@ kucukcekmece|Küçükçekmece|40.9930|28.7750
 maltepe|Maltepe|40.9240|29.1310
 pendik|Pendik|40.8775|29.2330
 sancaktepe|Sancaktepe|41.0020|29.2310
-sariyer|Sarıyer|41.1672|29.0512
+sariyer|Sarıyer|41.1668|29.0560
 silivri|Silivri|41.0735|28.2465
 sultanbeyli|Sultanbeyli|40.9650|29.2670
 sultangazi|Sultangazi|41.1060|28.8680
