@@ -19,9 +19,11 @@ const roads=HARITA.yol.filter(y=>/primary|secondary|tertiary|residential|unclass
 const segD=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)};
 const onRoad=p=>{for(const[x,z]of p)for(const y of roads)for(let i=0;i<y.p.length-1;i++)if(segD(x,z,y.p[i],y.p[i+1])<3.6)return true;return false};
 const blds=[];HARITA.bina.forEach((b,n)=>{const cx=b.p.reduce((a,v)=>a+v[0],0)/b.p.length,cz=b.p.reduce((a,v)=>a+v[1],0)/b.p.length;
- let area=0;b.p.forEach((a,i)=>{const c=b.p[(i+1)%b.p.length];area+=a[0]*c[1]-c[0]*a[1]});if(Math.abs(area)/2<70)return;
+ let area=0;b.p.forEach((a,i)=>{const c=b.p[(i+1)%b.p.length];area+=a[0]*c[1]-c[0]*a[1]});if(Math.abs(area)/2<70||ANIT.some(a=>a.local&&Math.hypot(cx-a.x,cz-a.z)<a.r+12))return;
  for(const k of[.76,.62]){const p=b.p.map(v=>[cx+(v[0]-cx)*k,cz+(v[1]-cz)*k]);if(!onRoad(p)){blds.push({p,n,h:Math.min(b.k||2+((n*7919)%3),6)*3.1+.6});return}}});
 for(const b of blds){const xs=b.p.map(a=>a[0]),zs=b.p.map(a=>a[1]);for(let x=Math.min(...xs);x<=Math.max(...xs)+1;x+=.5)for(let z=Math.min(...zs);z<=Math.max(...zs)+.5;z+=.5)if(inPoly(x,z,b.p)){const k=gi(x,z);if(k>=0){solid[k]=1;tall[k]=b.h}}}
+/* simge yapıların içine girilmez */
+for(const a of ANIT)if(a.local){const sq=a.r>30,h=sq?34:a.r*.9;for(let x=-h;x<=h;x+=.6)for(let z=-h;z<=h;z+=.6)if(sq||Math.hypot(x,z)<h){const k=gi(a.x+x,a.z+z);if(k>=0){solid[k]=1;tall[k]=28}}}
 const blocked=(x,z,r=.4)=>{for(const[dx,dz]of[[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const k=gi(x+dx,z+dz);if(k<0||solid[k])return true}return false};
 const sees=(ax,az,bx,bz)=>{const n=Math.ceil(Math.hypot(bx-ax,bz-az));for(let i=1;i<n;i++){const k=gi(ax+(bx-ax)*i/n,az+(bz-az)*i/n);if(k>=0&&tall[k]>1.5)return false}return true};
 /* en büyük yürünebilir bölge */
@@ -63,7 +65,7 @@ void main(){vec3 v=aP;float mt=aM;
  if(tilt!=0.){vec2 r=vec2(v.y-1.,v.z);v.y=1.+r.x*cos(tilt)-r.y*sin(tilt);v.z=r.y*cos(tilt)+r.x*sin(tilt);vec2 m2=vec2(nn.y,nn.z);nn.y=m2.x*cos(tilt)-m2.y*sin(tilt);nn.z=m2.y*cos(tilt)+m2.x*sin(tilt);}
  v*=sc;float c=cos(T.w),s=sin(T.w);mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
  O=aP;P=(M*vec4(R*v+T.xyz,1.)).xyz;N=mat3(M)*(R*nn);K=aC;Mt=mt;gl_Position=VP*vec4(P,1.);}`,
-`in vec3 P,N,K,O;in float Mt;uniform vec3 eye;uniform sampler2D ground;uniform vec2 half_;uniform float time,flash;out vec4 o;
+`in vec3 P,N,K,O;in float Mt;uniform vec3 eye;uniform sampler2D ground;uniform vec2 half_;uniform float time,flash,fogK;uniform sampler2D signs;out vec4 o;
 float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
 float nse(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){int m=int(Mt+.5);vec3 n=normalize(N),v=normalize(eye-P);vec3 c=K;float sp=.04,pw=8.,al=1.;
@@ -71,6 +73,7 @@ void main(){int m=int(Mt+.5);vec3 n=normalize(N),v=normalize(eye-P);vec3 c=K;flo
  if(m==26){o=vec4(1.,.62,.15,.7);return;}
  if(m==25){o=vec4(.55,.3,.9,.22);return;}
  if(m<8&&dot(n,v)<-.2)n=-n;
+ if(m==23){c=texture(signs,K.xy).rgb;sp=.15;pw=20.;}
  if(m==0)c*=.85+.22*nse(O*38.)+.1*(nse(O*260.)-.5);
  if(m==1){c*=.93+.14*nse(O*90.);sp=.1;pw=18.;}
  if(m==2)c*=.85+.3*nse(O*150.);
@@ -89,7 +92,7 @@ void main(){int m=int(Mt+.5);vec3 n=normalize(N),v=normalize(eye-P);vec3 c=K;flo
  vec3 key=normalize(vec3(-.45,.75,.48));float d=max(dot(n,key),0.),amb=.5+.5*n.y;
  vec3 l=pow(c,vec3(2.2))*(vec3(1.8,1.6,1.35)*d+mix(vec3(.3,.26,.22),vec3(.5,.58,.72),amb));
  l+=sp*pow(max(dot(n,normalize(key+v)),0.),pw)*vec3(1.,.95,.85);l=l/(1.+l*.25);l=pow(l,vec3(1./2.2));
- float fog=clamp((length(eye-P)-60.)/260.,0.,.85);l=mix(l,vec3(.68,.76,.84),fog);l+=flash*vec3(.6,.25,.2);o=vec4(l,al);}`);
+ float fog=clamp((length(eye-P)-60.)/260.,0.,.85)*fogK;l=mix(l,vec3(.68,.76,.84),fog);l+=flash*vec3(.6,.25,.2);o=vec4(l,al);}`);
 const Asker=makeAsker(),IDENT=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],ILCE=HARITA.ad||'Kadıköy';
 let V_=[];
 function mkbuf(d,dyn){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
@@ -100,6 +103,7 @@ function earcut(p){let area=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)
  while(idx.length>3&&guard--){let done=false;for(let i=0;i<idx.length;i++){const a=p[idx[(i+idx.length-1)%idx.length]],b=p[idx[i]],c=p[idx[(i+1)%idx.length]];if(cross(a,b,c)<=0)continue;
    if(idx.some(k=>{const q=p[k];return q!==a&&q!==b&&q!==c&&cross(a,b,q)>=0&&cross(b,c,q)>=0&&cross(c,a,q)>=0}))continue;out.push([a,b,c]);idx.splice(i,1);done=true;break}if(!done)break}
  if(idx.length==3)out.push(idx.map(k=>p[k]));return out}
+const parcalar=new Map(),parca=(x,z)=>{const k=Math.floor(x/60)+","+Math.floor(z/60);let c=parcalar.get(k);if(!c)parcalar.set(k,c={P:Parca(),x:(Math.floor(x/60)+.5)*60,z:(Math.floor(z/60)+.5)*60});return c.P};
 function world(){const a=[],walls=['#e2d3b5','#c98a6a','#d9b36c','#a9bcc4','#e8e2d8','#b7786a','#8fa89a','#d8c3a5','#c2c0bc'].map(col),roofs=['#a4503a','#93462f','#b0604a','#6f6a66'].map(col);
  const q4=(p0,p1,p2,p3,n,c,m)=>{for(const p of[p0,p1,p2,p0,p2,p3])vert(a,p,n,c,m)};
  q4([-900,0,-900],[900,0,-900],[900,0,900],[-900,0,900],[0,1,0],[1,1,1],22);
@@ -115,6 +119,8 @@ function world(){const a=[],walls=['#e2d3b5','#c98a6a','#d9b36c','#a9bcc4','#e8e
  for(const y of HARITA.yol)if(/pedestrian|residential|secondary/.test(y.t))for(let i=0;i<y.p.length-1;i++){d+=Math.hypot(y.p[i+1][0]-y.p[i][0],y.p[i+1][1]-y.p[i][1]);if(d>38){d=0;const x=y.p[i][0]+2.6,z=y.p[i][1];if(walk(x,z)){V=lamp;push(x,z)}}}
  /* Boğa heykeli */
  const bn=HARITA.nokta.find(n=>/bo[ğg]a/i.test(n[0]));if(bn){V=[];const C='#4a3a28';box(0,.5,0,1,.5,1.6,'#9a948a',5);tube([[0,1.7,-1,.4],[0,1.75,-.3,.55],[0,1.95,.4,.68],[0,1.8,.9,.4],[0,1.5,1.3,.3],[0,1.35,1.55,.2]],C,3);for(const s of[-1,1]){tube([[s*.35,1.6,.6,.2],[s*.4,1,.7,.14]],C,3);tube([[s*.3,1.6,-.8,.22],[s*.35,1,-1,.13]],C,3);tube([[s*.15,1.6,1.35,.07],[s*.5,1.75,1.45,.05],[s*.6,2.05,1.6,.02]],'#c9b06a',3)}tube([[0,1.8,-1.1,.07],[0,1.3,-1.5,.04]],C,3);push(bn[1],bn[2]);for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){const k=gi(bn[1]+x,bn[2]+z);if(k>=0)solid[k]=1}}
+ cepheler(parca,blds);
+ for(const t of ANIT)if(t.local){const P=Parca();YAPI[t.tip](P,t.x,t.z);for(let i=0;i<P.a.length;i++)a.push(P.a[i])}
  return mkbuf(new Float32Array(a))}
 const disc=(r,m,y)=>{const a=[];for(let i=0;i<24;i++){const t=i/24*6.2832,u=(i+1)/24*6.2832;for(const p of[[0,y,0],[Math.cos(u)*r,y,Math.sin(u)*r],[Math.cos(t)*r,y,Math.sin(t)*r]])vert(a,p,[0,1,0],[0,0,0],m)}return mkbuf(new Float32Array(a))};
 function kit(c1,c2,cross){N=8;SM=1;V=[];box(0,.3,0,.32,.2,.22,c1,5);if(cross){box(0,.3,.22,.05,.13,.01,c2,5);box(0,.3,.22,.13,.05,.01,c2,5);box(0,.51,0,.05,.01,.13,c2,5);box(0,.51,0,.13,.01,.05,c2,5)}else for(let i=-1;i<2;i++)tube([[i*.12,.5,0,.035],[i*.12,.7,0,.02]],c2,3);return mkbuf(new Float32Array(V))}
@@ -138,8 +144,10 @@ const CRATE=mesh3(()=>{box(0,.45,0,.6,.45,.6,'#b3261e',5);for(const x of[-.4,.4]
 const NADE=mesh3(()=>{ball(0,0,0,.09,.11,.09,'#3c4a2a',3);tube([[0,.1,0,.03],[.07,.14,0,.015]],'#9aa0a6',3)});
 const BOOM=mesh3(()=>ball(0,0,0,1,1,1,'#ffaa33',26));
 const gunItem={};const gunBuf=k=>gunItem[k]||(gunItem[k]=mesh3(()=>weapon(k,[0,0,-.15],[0,0,1])));
-const WORLD=world(),SHADOW=disc(.45,24,.02),CAN=kit('#f2f2ee','#1f9d55',true),CEPHANE=kit('#59613f','#d2a84b',false);
+const WORLD=world(),DETAY=[...parcalar.values()].map(c=>({x:c.x,z:c.z,b:mkbuf(new Float32Array(c.P.a))})),
+ UZAK=ANIT.filter(a=>!a.local).map(a=>{const P=Parca();YAPI[a.tip](P,0,0);return{a,b:mkbuf(new Float32Array(P.a))}}),HAYAT=makeHayat(),GOK=makeGok(),SHADOW=disc(.45,24,.02),CAN=kit('#f2f2ee','#1f9d55',true),CEPHANE=kit('#59613f','#d2a84b',false);
 const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,tex2d);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,tabelaDokusu());gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0)}
 const zoneBuf=(()=>{const a=[];for(let i=0;i<64;i++){const t=i/64*6.2832,u=(i+1)/64*6.2832,A=[Math.cos(t),0,Math.sin(t)],B=[Math.cos(u),0,Math.sin(u)];for(const p of[A,B,[B[0],1,B[2]],A,[B[0],1,B[2]],[A[0],1,A[2]]])vert(a,p,[0,1,0],[0,0,0],25)}return new Float32Array(a)})();
 const zoneGL=mkbuf(zoneBuf,true),fxGL=mkbuf(new Float32Array(10*6*80),true);
 
@@ -211,7 +219,7 @@ function update(dt){const p=G.p;G.clock+=dt;p.cd-=dt;G.hit=Math.max(0,G.hit-dt);
  for(const f of G.fx)f.t-=dt;G.fx=G.fx.filter(f=>f.t>0).slice(-78);
  for(const e of G.foes)if(e.y>0)e.y=Math.max(0,e.y-9*dt);
  if(G.air){drop_(dt);return}
- G.t+=dt;
+ G.t+=dt;HAYAT.guncelle(dt,[p,...G.foes]);
  if(p.re>0){p.re-=dt;if(p.re<=0){const n=Math.min(G.gun.mag-p.ammo,p.res);p.ammo+=n;p.res-=n}}
  let jx=(keys.d?1:0)-(keys.a?1:0),jy=(keys.s?1:0)-(keys.w?1:0);if(L.id!==null){jx=L.dx;jy=L.dy}
  if(keys.arrowleft)p.yaw+=2*dt;if(keys.arrowright)p.yaw-=2*dt;
@@ -271,8 +279,13 @@ function frame(t){let eye,at,fov=1.05;
  if(state=='menu'){const a=Math.sin(t*.4)*.5;const s=menuSpot;eye=[s.x+Math.sin(a)*3.1,1.45,s.z+Math.cos(a)*3.1];at=[s.x+Math.cos(a)*1.3,1,s.z-Math.sin(a)*1.3];fov=.85}
  else{const c_=camera();eye=c_.eye;at=add(eye,c_.d);if(zoom&&!G.air)fov=G.kind=='sniper'?.3:.62}
  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.68,.76,.84,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
- const VP=mm(persp(fov,VW/VH,.15,900),look(eye,at));gl.useProgram(S.P);gl.uniformMatrix4fv(S.u('VP'),false,VP);gl.uniform3fv(S.u('eye'),eye);gl.uniform1i(S.u('ground'),0);gl.uniform2f(S.u('half_'),HW,HH);gl.uniform1f(S.u('time'),t);gl.uniform1f(S.u('flash'),0);gl.uniformMatrix4fv(S.u('M'),false,IDENT);gl.bindTexture(gl.TEXTURE_2D,tex);
+ GOK(nz(sub(at,eye)),fov,VW/VH,t);
+ const VP=mm(persp(fov,VW/VH,.15,900),look(eye,at));gl.useProgram(S.P);gl.uniformMatrix4fv(S.u('VP'),false,VP);gl.uniform3fv(S.u('eye'),eye);gl.uniform1i(S.u('ground'),0);gl.uniform1i(S.u('signs'),2);gl.uniform1f(S.u('fogK'),1);gl.uniform2f(S.u('half_'),HW,HH);gl.uniform1f(S.u('time'),t);gl.uniform1f(S.u('flash'),0);gl.uniformMatrix4fv(S.u('M'),false,IDENT);gl.bindTexture(gl.TEXTURE_2D,tex);
  put(WORLD,0,0,0,0);
+ {const f=nz([at[0]-eye[0],0,at[2]-eye[2]]),R=eye[1]>30?230:125;for(const d of DETAY){const dx=d.x-eye[0],dz=d.z-eye[2];if(Math.hypot(dx,dz)<R&&dx*f[0]+dz*f[2]>-55)put(d.b,0,0,0,0)}}
+ /* uzaktaki simgeler gerçek yönlerinde görünür (uzaklık sıkıştırılmış) */
+ gl.uniform1f(S.u('fogK'),.5);for(const{a,b}of UZAK){const dx=a.x-eye[0],dz=a.z-eye[2],d=Math.hypot(dx,dz)||1,m=Math.min(d,a.tip=='kopru'?800:620),sc=d>620?Math.min(1,m/d*(a.tip=='kopru'?1.3:2.2)):1;put(b,eye[0]+dx/d*m,0,eye[2]+dz/d*m,0,0,0,0,0,sc)}gl.uniform1f(S.u('fogK'),1);
+ HAYAT.ciz(t,eye[0],eye[2]);
  if(state=='menu'){soldier(meAv,{},menuSpot.x,0,menuSpot.z,0,VP,eye,{t,weapon:HEROES[me.hi][2]});guns()}
  else{const p=G.p,near=(o,d)=>Math.hypot(o.x-p.x,o.z-p.z)<d;
   if(G.air=='heli'){const y=Math.atan2(G.dir.x,G.dir.z);put(HELI,p.x,106,p.z,y);put(ROTOR,p.x,106,p.z,t*25)}
@@ -299,6 +312,7 @@ function drawHud(){q.clearRect(0,0,VW,VH);if(state!='play')return;const p=G.p;
  txt(G.gun.ad+'  '+(p.re>0?'dolduruluyor…':p.ammo+' / '+p.res),VW/2,VH-44,14,'#fff','center');
  txt(ILCE.toLocaleUpperCase('tr'),14,24,16,'#ffc45c');txt('Kalan rakip: '+G.foes.length,14,44,15);txt('Sağlık paketi: '+p.med,14,63,13);
  const near=HARITA.nokta.find(n=>Math.hypot(n[1]-p.x,n[2]-p.z)<30);if(near)txt(near[0],VW/2,26,14,'#fff','center');
+ for(const a of ANIT)if(a.local&&!G.air&&Math.hypot(a.x-p.x,a.z-p.z)<a.r+30)txt(a.ad,VW/2,44,15,'#ffc45c','center');
  const cx=VW/2,cy=VH/2;
  if(G.air){txt(G.air=='heli'?'T625 GÖKBEY · İstediğin yerde ATLA':G.air=='fall'?'Serbest düşüş · sol parmakla yönlen':'Paraşüt açık · sol parmakla yönlen',VW/2,54,15,'#ffc45c','center');txt('İrtifa '+Math.round(p.y)+' m',VW/2,74,14,'#fff','center')}
  G.feed.forEach((f,i)=>txt(f.t,14,104+i*19,13,'#ffe6b0'));if(G.head>0)txt('KAFADAN!',cx,cy-28,15,'#ff6a55','center');
