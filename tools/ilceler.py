@@ -11,7 +11,7 @@ basaksehir|Başakşehir|41.1075|28.8025
 bayrampasa|Bayrampaşa|41.0457|28.9010
 besiktas|Beşiktaş|41.0428|29.0050
 beykoz|Beykoz|41.1340|29.0940
-beylikduzu|Beylikdüzü|40.9885|28.6430
+beylikduzu|Beylikdüzü|41.0010|28.6420
 beyoglu|Beyoğlu|41.0262|28.9748
 buyukcekmece|Büyükçekmece|41.0210|28.5800
 catalca|Çatalca|41.1435|28.4610

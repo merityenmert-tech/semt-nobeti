@@ -30,6 +30,17 @@ const onRoad=p=>{for(const[x,z]of p)for(const y of roads)for(let i=0;i<y.p.lengt
 const blds=[];HARITA.bina.forEach((b,n)=>{const cx=b.p.reduce((a,v)=>a+v[0],0)/b.p.length,cz=b.p.reduce((a,v)=>a+v[1],0)/b.p.length;
  let area=0;b.p.forEach((a,i)=>{const c=b.p[(i+1)%b.p.length];area+=a[0]*c[1]-c[0]*a[1]});if(b.p.filter(v=>water[gi(v[0],v[1])]).length*3>b.p.length||water[gi(cx,cz)])return;if(Math.abs(area)/2<70||ANIT.some(a=>a.local&&Math.hypot(cx-a.x,cz-a.z)<a.r+12))return;
  for(const k of[.76,.62]){const p=b.p.map(v=>[cx+(v[0]-cx)*k,cz+(v[1]-cz)*k]);if(!onRoad(p)){blds.push({p,n,h:Math.min(b.k||2+((n*7919)%3),6)*3.1+.6});return}}});
+/* açık haritada binaları eksik ilçeler: boş cadde kenarlarına apartman dizilir */
+if(blds.length<320){const mrk=blds.map(b=>[b.p.reduce((a,v)=>a+v[0],0)/b.p.length,b.p.reduce((a,v)=>a+v[1],0)/b.p.length]);let n=0;
+ for(const y of roads){if(y.t=='pedestrian')continue;for(let i=0;i<y.p.length-1;i++){const a=y.p[i],b=y.p[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<12)continue;const ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l;
+  for(let d=7;d<l-5&&blds.length<520;d+=15)for(const yan of[-1,1]){n++;const o=13*yan,cx=a[0]+ux*d-uz*o,cz=a[1]+uz*d+ux*o,w=4.5+(n*37%10)/8,e=3.5+(n*53%10)/10;
+   const P_=(i_,j_)=>[cx+ux*w*i_-uz*e*j_,cz+uz*w*i_+ux*e*j_],p=[P_(-1,-1),P_(1,-1),P_(1,1),P_(-1,1)],hepsi=[...p,[cx,cz],P_(0,-1),P_(0,1),P_(-1,0),P_(1,0)];
+   if(hepsi.some(([x,z])=>Math.abs(x)>HARITA.w/2-4||Math.abs(z)>HARITA.h/2-4||water[gi(x,z)]||HARITA.park.some(q=>inPoly(x,z,q)))||mrk.some(m_=>Math.hypot(cx-m_[0],cz-m_[1])<13)||ANIT.some(t=>t.local&&Math.hypot(cx-t.x,cz-t.z)<t.r+14)||onRoad(hepsi))continue;
+   mrk.push([cx,cz]);blds.push({p,n,h:(3+n*7919%4)*3.1+.6})}}}
+ /* yolu da olmayan boş araziye site blokları */
+ for(let cx=-HARITA.w/2+20;cx<HARITA.w/2-20;cx+=30)for(let cz=-HARITA.h/2+20;cz<HARITA.h/2-20&&blds.length<420;cz+=30){n++;const w=5+n*37%4,e=4+n*53%3,x0=cx+n*29%7-3,z0=cz+n*31%7-3,p=[[x0-w,z0-e],[x0+w,z0-e],[x0+w,z0+e],[x0-w,z0+e]],hepsi=[...p,[x0,z0],[x0,z0-e],[x0,z0+e],[x0-w,z0],[x0+w,z0]];
+  if(hepsi.some(([x,z])=>water[gi(x,z)]||HARITA.park.some(q=>inPoly(x,z,q)))||mrk.some(q=>Math.hypot(x0-q[0],z0-q[1])<22)||ANIT.some(t=>t.local&&Math.hypot(x0-t.x,z0-t.z)<t.r+16)||onRoad(hepsi))continue;
+  mrk.push([x0,z0]);blds.push({p,n,h:(4+n*7919%5)*3.1+.6})}}
 for(const b of blds){const xs=b.p.map(a=>a[0]),zs=b.p.map(a=>a[1]);for(let x=Math.min(...xs);x<=Math.max(...xs)+1;x+=.5)for(let z=Math.min(...zs);z<=Math.max(...zs)+.5;z+=.5)if(inPoly(x,z,b.p)){const k=gi(x,z);if(k>=0){solid[k]=1;tall[k]=b.h}}}
 /* simge yapıların içine girilmez */
 for(const a of ANIT)if(a.local){const sq=a.r>30,h=sq?34:a.r*.9;for(let x=-h;x<=h;x+=.6)for(let z=-h;z<=h;z+=.6)if(sq||Math.hypot(x,z)<h){const k=gi(a.x+x,a.z+z);if(k>=0){solid[k]=1;tall[k]=28}}}
@@ -58,8 +69,7 @@ const TS=2048,tex2d=document.createElement('canvas');tex2d.width=tex2d.height=TS
  for(const y of HARITA.yol){path(y.p);t.strokeStyle='#bdb6a8';t.lineWidth=(wd(y)+2.4)*sx;t.stroke()}
  for(const y of HARITA.yol){path(y.p);t.strokeStyle=/pedestrian|footway|steps|path/.test(y.t)?'#a2887a':'#454548';t.lineWidth=wd(y)*sx;t.stroke()}
  t.setLineDash([8,10]);t.strokeStyle='#d8d2b8';t.lineWidth=1.5;for(const y of HARITA.yol)if(/primary|secondary|tertiary/.test(y.t)){path(y.p);t.stroke()}t.setLineDash([]);
- t.fillStyle='#fff';t.font='600 13px sans-serif';t.textAlign='center';const seen={};
- for(const y of HARITA.yol){if(!y.ad||seen[y.ad]||y.p.length<2)continue;seen[y.ad]=1;const i=y.p.length>>1,a=y.p[i-1],b=y.p[i];let g=Math.atan2((b[1]-a[1])*sz,(b[0]-a[0])*sx);if(g>1.57)g-=3.1416;if(g<-1.57)g+=3.1416;t.save();t.translate((X(a[0])+X(b[0]))/2,(Z(a[1])+Z(b[1]))/2);t.rotate(g);t.fillText(y.ad,0,4);t.restore()}}
+}
 
 /* ---------- çizim ---------- */
 function prog(v,f,at=['aP','aN','aC','aM']){const P=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(t);gl.shaderSource(o,'#version 300 es\nprecision highp float;\n'+s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));gl.attachShader(P,o)}
