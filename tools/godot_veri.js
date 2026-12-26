@@ -1,7 +1,7 @@
 // Web sürümünün harita/geometri kodundan Godot verisi üretir: node tools/godot_veri.js kadikoy
 const pw=require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'),fs=require('fs'),path=require('path');
-const kok=path.resolve(__dirname,'..'),out=kok+'/godot/veri/',kod=process.argv[2]||'kadikoy';
-(async()=>{const b=await pw.chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();
+const kok=path.resolve(__dirname,'..'),out=kok+'/godot/veri/',kodlar=process.argv.slice(2);if(!kodlar.length)kodlar.push('kadikoy','adalar','uskudar','besiktas','sariyer','beykoz','eyupsultan','kartal','pendik','tuzla','silivri','buyukcekmece','sile');
+(async()=>{const b=await pw.chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});for(const kod of kodlar){const p=await b.newPage();
 await p.addInitScript(k=>{window.requestAnimationFrame=()=>0;localStorage.setItem('ilce',k)},kod);await p.goto('file://'+kok+'/www/index.html',{timeout:0});await p.waitForTimeout(2000);
 const r=await p.evaluate(()=>{const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)};
  const f=a=>b64(new Uint8Array(new Float32Array(a).buffer));const meshes={};
@@ -16,10 +16,13 @@ const r=await p.evaluate(()=>{const b64=u8=>{let s='';for(let i=0;i<u8.length;i+
  const park=HAYAT.park.map(c=>[c.x,c.z,c.yaw,0]);
  return{meshes,veri:{ad:ILCE,hw:HW,hh:HH,gw:GW,gh:GH,w:HARITA.w,h:HARITA.h,yol,park,hat:HAYAT.hat.map(h=>[h.x,h.z,h.fx,h.fz,h.l])},
   solid:b64(solid),su:b64(water),zemin:tex2d.toDataURL('image/jpeg',.92),tabela:tabelaDokusu().toDataURL('image/png')}});
-/* köşe başına 20 bayt (konum f32x3, normal i8x4, renk+malzeme u8x4), gzip */
-fs.mkdirSync(out,{recursive:true});for(const[k,v]of Object.entries(r.meshes)){const s=Buffer.from(v,'base64'),n=s.length/40,o=Buffer.alloc(n*20);for(let i=0;i<n;i++){const g=j=>s.readFloatLE(i*40+j*4),q=i*20;for(let j=0;j<3;j++){o.writeFloatLE(g(j),q+j*4);o.writeInt8(Math.round(Math.max(-1,Math.min(1,g(3+j)))*127),q+12+j);o.writeUInt8(Math.round(Math.max(0,Math.min(1,g(6+j)))*255),q+16+j)}o.writeUInt8(Math.round(g(9)),q+19)}fs.writeFileSync(out+k+'.bin',require('zlib').gzipSync(o,{level:9}))}
-fs.writeFileSync(out+'harita.json',JSON.stringify(r.veri));fs.writeFileSync(out+'solid.bin',Buffer.from(r.solid,'base64'));fs.writeFileSync(out+'su.bin',Buffer.from(r.su,'base64'));
-fs.writeFileSync(out+'../tex/zemin.jpg',Buffer.from(r.zemin.split(',')[1],'base64'));fs.writeFileSync(out+'../tex/tabela.png',Buffer.from(r.tabela.split(',')[1],'base64'));
+/* köşe başına 13 bayt: konum i16x3 (ölçek 2 veya 5 cm), normal i8x3, renk+malzeme u8x4; gzip */
+const zlib=require('zlib'),ortak=/^(arac|silah|vapur|iz)/,d=out+kod+'/';fs.mkdirSync(d,{recursive:true});
+for(const[k,v]of Object.entries(r.meshes)){const s=Buffer.from(v,'base64'),n=s.length/40,o=Buffer.alloc(n*13),olcek=/^(ufuk|uzak)/.test(k)?20:50;
+ for(let i=0;i<n;i++){const g=j=>s.readFloatLE(i*40+j*4),q=i*13,c=(x,a,b)=>Math.max(a,Math.min(b,Math.round(x)));for(let j=0;j<3;j++){o.writeInt16LE(c(g(j)*olcek,-32768,32767),q+j*2);o.writeInt8(c(g(3+j)*127,-127,127),q+6+j);o.writeUInt8(c(g(6+j)*255,0,255),q+9+j)}o.writeUInt8(Math.round(g(9)),q+12)}
+ fs.writeFileSync((ortak.test(k)?out:d)+k+'.bin',zlib.gzipSync(o,{level:9}))}
+fs.writeFileSync(d+'harita.json',JSON.stringify(r.veri));fs.writeFileSync(d+'solid.bin',zlib.gzipSync(Buffer.from(r.solid,'base64')));fs.writeFileSync(d+'su.bin',zlib.gzipSync(Buffer.from(r.su,'base64')));
+fs.writeFileSync(d+'zemin.dat',Buffer.from(r.zemin.split(',')[1],'base64'));fs.writeFileSync(out+'../tex/tabela.png',Buffer.from(r.tabela.split(',')[1],'base64'));
 const oku=(f,v)=>JSON.parse(fs.readFileSync(f,'utf8').replace('const '+v+'=','').replace(/;\s*$/,''));
 for(const[f,v,pre]of[['www/doku.js','DOKU',''],['www/ses.js','SESLER','ses_']])for(const[k,u]of Object.entries(oku(kok+'/'+f,v)))fs.writeFileSync(out+'../tex/'+pre+k+(v=='DOKU'?'.jpg':'.mp3'),Buffer.from(u.split(',')[1],'base64'));
-console.log(Object.entries(r.meshes).map(([k,v])=>k+':'+(v.length*3/4/40|0)).join(' '));await b.close()})();
+console.log(kod,'tamam');await p.close()}await b.close()})();

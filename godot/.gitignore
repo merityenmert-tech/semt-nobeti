@@ -2,3 +2,11 @@ data/
 .godot/
 build/
 android/
+tex/zemin.jpg*
+/veri/detay.bin
+/veri/dunya.bin
+/veri/harita.json
+/veri/solid.bin
+/veri/su.bin
+/veri/ufuk.bin
+/veri/uzak.bin

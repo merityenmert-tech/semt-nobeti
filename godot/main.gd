@@ -3,6 +3,15 @@ const KAHRAMAN := [["KAAN",0,"rifle","Timin lideri"],["ELİF",6,"sniper","Keskin
 const SILAH := {"rifle":["Piyade tüfeği",24,0.13,30,90.0,1.6],"sniper":["Keskin nişancı",110,1.1,5,220.0,2.4],"lmg":["Ağır makineli",21,0.1,100,80.0,3.5],"pistol":["Tabanca",26,0.28,15,50.0,1.0],"pompa":["Pompalı",95,0.8,6,32.0,2.6],"av":["Çifte",110,0.55,2,35.0,1.5]}
 const SES := {"rifle":"rifle","lmg":"rifle","sniper":"sniper","pistol":"pistol","pompa":"shotgun","av":"shotgun"}
 
+const ILCE := [["kadikoy","Kadıköy"],["uskudar","Üsküdar"],["besiktas","Beşiktaş"],["sariyer","Sarıyer"],["beykoz","Beykoz"],["eyupsultan","Eyüpsultan"],["adalar","Adalar"],["kartal","Kartal"],["pendik","Pendik"],["tuzla","Tuzla"],["silivri","Silivri"],["buyukcekmece","B.Çekmece"],["sile","Şile"]]
+static var ilce := "kadikoy"
+static var secili_hava := "rastgele"
+static var secili_kahraman := 0
+var deniz: Dictionary
+var hava: Hava
+var ortam: Environment
+var gok: ProceduralSkyMaterial
+var gunes: DirectionalLight3D
 var H: Dictionary
 var solid: PackedByteArray
 var su: PackedByteArray
@@ -13,7 +22,7 @@ var yol_ag: AStarGrid2D
 var kam: Camera3D
 var hud: Control
 var durum := "menu"  # menu, heli, atla, parasut, yer, bitti
-var kahraman := 0
+var kahraman := secili_kahraman
 var ben: Asker
 var poz := Vector3.ZERO
 var yaw := 0.0
@@ -51,15 +60,20 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--sinama="):
 			sinama = a.get_slice("=", 1)
-	H = JSON.parse_string(FileAccess.get_file_as_string("res://veri/harita.json"))
+		elif a.begins_with("--ilce="):
+			ilce = a.get_slice("=", 1)
+		elif a.begins_with("--hava="):
+			secili_hava = a.get_slice("=", 1)
+	H = JSON.parse_string(FileAccess.get_file_as_string("res://veri/%s/harita.json" % ilce))
 	gw = int(H.gw)
 	gh = int(H.gh)
 	yarim = Vector2(H.hw, H.hh)
-	solid = FileAccess.get_file_as_bytes("res://veri/solid.bin")
-	su = FileAccess.get_file_as_bytes("res://veri/su.bin")
+	solid = Veri.oku("res://veri/%s/solid.bin" % ilce)
+	su = Veri.oku("res://veri/%s/su.bin" % ilce)
 	_isik()
 	_sehir()
 	_yollar()
+	_havayi_kur()
 	for k in SILAH:
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
@@ -90,6 +104,7 @@ func _ready() -> void:
 
 func _isik() -> void:
 	var gk := ProceduralSkyMaterial.new()
+	gok = gk
 	gk.sky_top_color = Color(0.22, 0.42, 0.74)
 	gk.sky_horizon_color = Color(0.66, 0.74, 0.83)
 	gk.ground_horizon_color = Color(0.62, 0.66, 0.7)
@@ -105,6 +120,7 @@ func _isik() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_white = 1.8
 	e.tonemap_exposure = 0.95
+	ortam = e
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.66, 0.74, 0.83)
 	e.fog_density = 0.0016
@@ -121,6 +137,21 @@ func _isik() -> void:
 	g.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	g.shadow_bias = 0.06
 	add_child(g)
+	gunes = g
+
+func _havayi_kur() -> void:
+	var t := secili_hava
+	if t == "rastgele":
+		t = ["acik", "acik", "bulutlu", "yagmur", "kar", "firtina"].pick_random()
+	hava = Hava.new()
+	add_child(hava)
+	hava.kur(t, ortam, gok, gunes, deniz)
+	# cesetlerin üzerine düşeceği zemin
+	var z := StaticBody3D.new()
+	var s := CollisionShape3D.new()
+	s.shape = WorldBoundaryShape3D.new()
+	z.add_child(s)
+	add_child(z)
 
 func _doku(ad: String) -> Texture2D:
 	return load("res://tex/%s.jpg" % ad)
@@ -152,34 +183,15 @@ func _sehir() -> void:
 	d.set_shader_parameter("siva_n", _normal("siva", 3.0))
 	d.set_shader_parameter("tugla_n", _normal("tugla", 5.0))
 	d.set_shader_parameter("tabela", load("res://tex/tabela.png"))
-	for m in Veri.mesh("dunya", d, 60.0).values():
+	for m in Veri.mesh(ilce + "/dunya", d, 60.0).values():
 		_ekle(m)
-	for m in Veri.mesh("detay", d, 60.0).values():
+	for m in Veri.mesh(ilce + "/detay", d, 60.0).values():
 		_ekle(m, false, 150.0)
-	for m in Veri.mesh("ufuk", d, 400.0).values():
+	for m in Veri.mesh(ilce + "/ufuk", d, 400.0).values():
 		_ekle(m, false)
-	for m in Veri.mesh("uzak", d, 600.0).values():
+	for m in Veri.mesh(ilce + "/uzak", d, 600.0).values():
 		_ekle(m, false)
-	var z := ShaderMaterial.new()
-	z.shader = load("res://zemin.gdshader")
-	z.set_shader_parameter("zemin", load("res://tex/zemin.jpg"))
-	for k in ["asfalt", "kaldirim"]:
-		z.set_shader_parameter(k, _doku(k))
-		z.set_shader_parameter(k + "_n", _normal(k, 4.0))
-	# harita dışı deniz/kara
-	var im := Image.create(128, 128, false, Image.FORMAT_L8)
-	for j in 128:
-		for i in 128:
-			var x := ((i + 0.5) / 128.0 * 2.0 - 1.0) * 1400.0
-			var y := ((j + 0.5) / 128.0 * 2.0 - 1.0) * 1400.0
-			var k := _k(clampf(x, -yarim.x + 1, yarim.x - 1), clampf(y, -yarim.y + 1, yarim.y - 1))
-			im.set_pixel(i, j, Color.WHITE if su[k] else Color.BLACK)
-	z.set_shader_parameter("su_harita", ImageTexture.create_from_image(im))
-	z.set_shader_parameter("yarim", yarim)
-	var p := PlaneMesh.new()
-	p.size = Vector2(2800, 2800)
-	p.material = z
-	_ekle(p, false)
+	deniz = Sahil.kur(self)
 
 # ---------- ızgara ----------
 func _k(x: float, z: float) -> int:
@@ -245,6 +257,8 @@ func _trafik_kur() -> void:
 		govde.append(Veri.tek("arac%d" % i, mat))
 	var i := 0
 	for p in H.park:
+		if su[maxi(_k(p[0], p[1]), 0)]:
+			continue
 		var m := _ekle(govde[i % 5], true, 180.0)
 		m.position = Vector3(p[0], 0, p[1])
 		m.rotation.y = p[2]
@@ -260,9 +274,9 @@ func _trafik_kur() -> void:
 					dugum[p] = []
 			dugum[a].append(b)
 			dugum[b].append(a)
-			if absf(a.x) < yarim.x and absf(a.y) < yarim.y:
+			if absf(a.x) < yarim.x and absf(a.y) < yarim.y and not su[maxi(_k(a.x, a.y), 0)]:
 				kenar.append([a, b])
-	for n in 36:
+	for n in (0 if kenar.is_empty() else (4 if ilce == "adalar" else 36)):
 		var e: Array = kenar.pick_random()
 		var m := _ekle(govde[n % 5], true, 220.0)
 		var c := {"a": e[0], "b": e[1], "s": randf() * e[0].distance_to(e[1]), "hiz": randf_range(6, 10), "v": 6.0, "n": m, "yaw": 0.0}
@@ -318,12 +332,13 @@ func _trafik(dt: float) -> void:
 		var ileri_mi: bool = tur < h[4]
 		var d: float = tur if ileri_mi else 2.0 * h[4] - tur
 		var v: Node3D = vapurlar[i][0]
-		v.position = Vector3(h[0] + h[2] * d, sin(zaman * 1.1 + i * 2) * 0.1, h[1] + h[3] * d)
+		v.position = Vector3(h[0] + h[2] * d, Sahil.DENIZ + sin(zaman * 1.1 + i * 2) * 0.1 * deniz.dalga, h[1] + h[3] * d)
 		v.rotation.y = atan2(h[2], h[3]) + (0.0 if ileri_mi else PI)
 
 # ---------- oyun akışı ----------
 func basla() -> void:
 	var k: Array = KAHRAMAN[kahraman]
+	secili_kahraman = kahraman
 	ben = Asker.new()
 	add_child(ben)
 	ben.kur(k[1], k[2], silah_mesh[k[2]])
@@ -334,6 +349,7 @@ func basla() -> void:
 	durum = "heli"
 	var h := _bos_yer(Vector3.ZERO, 0, 100)
 	poz = Vector3(h.x - 90, 110, h.z - 90)
+	heli.position = poz
 	yaw = PI / 4
 	egim = -0.5
 	for i in 14:
@@ -433,6 +449,7 @@ func _process(dt: float) -> void:
 	vurus -= dt
 	hasar -= dt
 	_trafik(dt)
+	hava.izle(kam, dt)
 	if durum == "menu":
 		var a := zaman * 0.06
 		kam.position = poz + Vector3(sin(a) * 30, 16, cos(a) * 30)
@@ -485,6 +502,10 @@ func _process(dt: float) -> void:
 		ben.oyna("idle", 0)
 	elif durum == "yer":
 		var hiz := 1.6 if (egik or durbun) else (4.6 if gir.length() > 0.75 else 1.8)
+		if hava.tur == "kar":
+			hiz *= 0.85
+		elif hava.tur == "firtina":
+			hiz *= 0.92
 		var eski := poz
 		if gir.length() > 0.12:
 			var d := dx.normalized() * hiz * dt
@@ -644,24 +665,43 @@ func _silah(dt: float) -> void:
 		son = o + f * en
 		vurulan.can -= s[1] * (2.2 if kafa else 1.0)
 		vurus = 0.2
+		vurulan.n.sars = 1.0
+		vurulan.ates = maxf(vurulan.ates, 0.5)
 		if vurulan.can <= 0:
-			_olum(vurulan)
+			_olum(vurulan, Vector3(f.x, 0, f.z).normalized(), son.y - vurulan.n.position.y)
 			bilgi("Kafadan!" if kafa else "Rakip etkisiz")
 	var namlu := ben.silah.global_transform * Vector3(0, 0, 0.75)
 	_iz(namlu, son)
 	_ses(SES[ben.tur], namlu, 0.0)
 
+# cesedin duvarlardan geçmemesi için yakındaki dolu karelere geçici kutular
+func _engel_kur(yer: Vector3) -> void:
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			var x := floorf(yer.x + yarim.x) - yarim.x + i + 0.5
+			var z := floorf(yer.z + yarim.y) - yarim.y + j + 0.5
+			var k := _k(x, z)
+			if k < 0 or not solid[k] or su[k]:
+				continue
+			var b := StaticBody3D.new()
+			var s := CollisionShape3D.new()
+			var kutu := BoxShape3D.new()
+			kutu.size = Vector3(1, 3, 1)
+			s.shape = kutu
+			b.add_child(s)
+			add_child(b)
+			b.position = Vector3(x, 1.5, z)
+
 func yeniden_doldur() -> void:
 	if ben and doldur <= 0 and yedek > 0 and mermi < SILAH[ben.tur][3]:
 		doldur = SILAH[ben.tur][5]
 
-func _olum(d: Dictionary) -> void:
+func _olum(d: Dictionary, yon: Vector3, vurulan_y: float) -> void:
 	var a: Asker = d.n
-	a.oynatici.pause()
-	var tw := create_tween()
-	tw.tween_property(a, "rotation:x", -PI / 2, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(a, "position:y", 0.18, 0.55)
-	a.silah.visible = false
+	_engel_kur(a.position)
+	a.iskelet.process_mode = Node.PROCESS_MODE_INHERIT
+	a.sars = 0.0
+	a.oldur(yon, vurulan_y)
 	if dusmanlar.all(func(x): return x.can <= 0):
 		durum = "bitti"
 		bilgi("GÖREV TAMAMLANDI")
@@ -671,6 +711,7 @@ func _dusman(dt: float) -> void:
 		if d.can <= 0:
 			continue
 		var a: Asker = d.n
+		a.sars = move_toward(a.sars, 0.0, dt * 4.0)
 		var f := poz - a.position
 		var u := f.length()
 		var yakin := u < 110
@@ -732,65 +773,73 @@ func _kare(ad: String, n := 30) -> void:
 func _sinama() -> void:
 	await _kare("menu", 5)
 	basla()
-	await _kare("heli", 8)
 	atla()
 	_parasut_ac()
-	poz = _bos_yer(Vector3.ZERO, 0, 60) + Vector3(0, 30, 0)
-	egim = -0.35
+	poz = _bos_yer(Vector3.ZERO, 0, 60) + Vector3(0, 35, 0)
+	egim = -0.45
 	await _kare("parasut", 4)
 	poz.y = 0
 	await _kare("yer", 20)
-	var d: Dictionary = dusmanlar[0]
-	d.can = 9999.0
+	# ölüm: rakip karşıda, yandan izle
 	var y := yaw
 	for a in 24:
-		var p := poz + Vector3(sin(a * TAU / 24), 0, cos(a * TAU / 24)) * 7.0
-		if not dolu(p.x, p.z, 1.0) and _gorur(poz, p):
+		var p := poz + Vector3(sin(a * TAU / 24), 0, cos(a * TAU / 24)) * 6.0
+		if not dolu(p.x, p.z, 2.0) and _gorur(poz, p):
 			y = a * TAU / 24
-			d.n.position = p
 			break
-	yaw = y
-	oto = true
-	ates_basili = true
-	await _kare("catisma", 12)
-	ates_basili = false
-	oto = false
-	yaw = y + 2.6
-	egim = 0.0
-	await _kare("yakin", 6)
+	for d in dusmanlar:
+		d.ates = 999.0
+	var f := Vector3(sin(y), 0, cos(y))
+	var v: Dictionary = dusmanlar[0]
+	v.n.position = poz + f * 6.0
+	v.n.rotation.y = y + PI
+	await _kare("olum0", 10)
 	sabit_kamera = true
-	ben.rotation.y = yaw
-	var on := Vector3(sin(ben.rotation.y), 0, cos(ben.rotation.y))
-	var yn := Vector3(on.z, 0, -on.x)
-	kam.fov = 34
-	kam.position = poz + on * 3.2 + yn * 1.8 + Vector3(0, 1.5, 0)
-	kam.look_at(poz + Vector3(0, 1.0, 0))
-	await _kare("portre", 6)
-	kam.position = poz - yn * 3.4 + on * 0.4 + Vector3(0, 1.3, 0)
-	kam.look_at(poz + Vector3(0, 1.0, 0))
-	await _kare("yan", 3)
-	egik = true
-	await _kare("egik", 30)
-	egik = false
-	sabit_kamera = false
-	kam.fov = 62
-	var c: Dictionary = araclar[0]
-	poz = _bos_yer(c.n.position, 6, 12)
-	yaw = atan2(c.n.position.x - poz.x, c.n.position.z - poz.z)
-	await _kare("yol", 3)
-	for k in 6000:
-		var p := _bos_yer(Vector3.ZERO, 0, 330)
-		var bulundu := false
-		for a in 12:
-			var q := p + Vector3(sin(a * TAU / 12), 0, cos(a * TAU / 12)) * 12.0
+	kam.fov = 45
+	kam.position = v.n.position + Vector3(f.z, 0, -f.x) * 3.6 + Vector3(0, 1.4, 0) - f * 0.6
+	kam.look_at(v.n.position + Vector3(0, 0.7, 0) + f * 0.4)
+	v.can = 0
+	_olum(v, f, 1.2)
+	await _kare("olum1", 14)
+	await _kare("olum2", 26)
+	await _kare("olum3", 150)
+	# sahil: suya yakın bir yerden denize bak
+	var en := 1e9
+	var yer := poz
+	var yon := 0.0
+	for k in 20000:
+		var x := randf_range(-yarim.x + 20, yarim.x - 20)
+		var z := randf_range(-yarim.y + 20, yarim.y - 20)
+		if dolu(x, z, 0.8):
+			continue
+		for a in 8:
+			var q := Vector3(x + sin(a * TAU / 8) * 9.0, 0, z + cos(a * TAU / 8) * 9.0)
+			var q2 := Vector3(x + sin(a * TAU / 8) * 24.0, 0, z + cos(a * TAU / 8) * 24.0)
 			var i := _k(q.x, q.z)
-			if i >= 0 and su[i]:
-				poz = p
-				yaw = a * TAU / 12
-				bulundu = true
-				break
-		if bulundu:
-			break
-	await _kare("deniz", 6)
-	print("sinama bitti, rakip=", kalan(), " can=", can)
+			var i2 := _k(q2.x, q2.z)
+			if i >= 0 and i2 >= 0 and su[i] and su[i2]:
+				var u := Vector2(x, z).length()
+				if u < en:
+					en = u
+					yer = Vector3(x, 0, z)
+					yon = a * TAU / 8
+	poz = yer
+	yaw = yon
+	egim = -0.12
+	ben.position = poz
+	ben.rotation.y = yaw
+	var on := Vector3(sin(yon), 0, cos(yon))
+	var sg := Vector3(-on.z, 0, on.x)
+	kam.fov = 62
+	kam.position = poz - on * 4.0 + Vector3(0, 3.2, 0) - sg * 1.0
+	kam.look_at(poz + on * 8.0)
+	await _kare("sahil", 8)
+	var kenar_u := 0.0
+	while kenar_u < 40.0 and not su[maxi(_k(poz.x + on.x * kenar_u, poz.z + on.z * kenar_u), 0)]:
+		kenar_u += 0.5
+	var kenar_y := poz + on * kenar_u
+	kam.position = kenar_y + on * 8.0 + sg * 6.0 + Vector3(0, 1.0, 0)
+	kam.look_at(kenar_y - sg * 2.0 + Vector3(0, -0.4, 0))
+	await _kare("kiyi", 6)
+	print("sinama bitti, rakip=", kalan(), " ilce=", ilce, " hava=", hava.tur)
 	get_tree().quit()

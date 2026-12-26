@@ -13,6 +13,11 @@ func dugmeler() -> Dictionary:
 		for i in oyun.KAHRAMAN.size():
 			d["k%d" % i] = Rect2(40 + (i % 4) * 190, s.y - 250 + (i / 4) * 80, 178, 68)
 		d["basla"] = Rect2(s.x - 330, s.y - 130, 290, 90)
+		for i in oyun.ILCE.size():
+			d["i%d" % i] = Rect2(40 + (i % 7) * 171, 128 + (i / 7) * 52, 163, 46)
+		var hv := ["rastgele", "acik", "bulutlu", "yagmur", "kar", "firtina"]
+		for i in hv.size():
+			d["h_" + hv[i]] = Rect2(40 + i * 171, 252, 163, 42)
 	elif oyun.durum == "heli" or oyun.durum == "atla":
 		d["atla"] = Rect2(s.x - 240, s.y - 240, 180, 180)
 	elif oyun.durum == "yer":
@@ -28,6 +33,16 @@ func dugmeler() -> Dictionary:
 func _bas(ad: String) -> void:
 	if ad.begins_with("k"):
 		oyun.kahraman = int(ad.substr(1))
+	elif ad.begins_with("i"):
+		var kod: String = oyun.ILCE[int(ad.substr(1))][0]
+		if kod != oyun.ilce:
+			oyun.ilce = kod
+			oyun.secili_kahraman = oyun.kahraman
+			get_tree().call_deferred("reload_current_scene")
+	elif ad.begins_with("h_"):
+		oyun.secili_hava = ad.substr(2)
+		oyun.secili_kahraman = oyun.kahraman
+		get_tree().call_deferred("reload_current_scene")
 	elif ad == "basla":
 		oyun.basla()
 	elif ad == "atla":
@@ -100,8 +115,9 @@ func _draw() -> void:
 	var ad := {"basla":"GÖREVE BAŞLA","atla":"ATLA" if oyun.durum == "heli" else "PARAŞÜT","ates":"ATEŞ","egil":"EĞİL","doldur":"DOLDUR","durbun":"DÜRBÜN","oto":"OTO\nNİŞAN","tekrar":"TEKRAR OYNA"}
 	if oyun.durum == "menu":
 		draw_rect(Rect2(0, s.y - 290, s.x, 290), Color(0.02, 0.04, 0.07, 0.72))
+		draw_rect(Rect2(0, 0, s.x, s.y - 290), Color(0.02, 0.04, 0.07, 0.35))
 		_yaz(Vector2(40, 70), "SEMT NÖBETİ 3D", 52, Color(1, 0.82, 0.25))
-		_yaz(Vector2(40, 108), "İstanbul · Kadıköy görevi · Godot sürümü", 24)
+		_yaz(Vector2(40, 108), "İstanbul sahil ilçeleri · hava: %s" % Hava.AD[oyun.hava.tur], 24)
 		_yaz(Vector2(40, s.y - 262), "Askerini seç", 22)
 	for k in dugmeler():
 		var r: Rect2 = dugmeler()[k]
@@ -110,6 +126,17 @@ func _draw() -> void:
 			draw_rect(r, Color(0.85, 0.55, 0.1, 0.9) if i == oyun.kahraman else Color(0.12, 0.15, 0.2, 0.85))
 			_yaz(r.position + Vector2(12, 30), oyun.KAHRAMAN[i][0], 24)
 			_yaz(r.position + Vector2(12, 55), oyun.KAHRAMAN[i][3], 16, Color(0.85, 0.85, 0.85))
+		elif k.begins_with("i") or k.begins_with("h_"):
+			var secili: bool
+			var yazi: String
+			if k.begins_with("h_"):
+				secili = oyun.secili_hava == k.substr(2)
+				yazi = Hava.AD.get(k.substr(2), "Rastgele")
+			else:
+				secili = oyun.ILCE[int(k.substr(1))][0] == oyun.ilce
+				yazi = oyun.ILCE[int(k.substr(1))][1]
+			draw_rect(r, Color(0.85, 0.55, 0.1, 0.92) if secili else Color(0.1, 0.13, 0.18, 0.82))
+			_yaz(r.get_center() + Vector2(0, 8), yazi, 21, Color.WHITE, true)
 		elif k == "basla" or k == "tekrar":
 			draw_rect(r, Color(0.75, 0.1, 0.1, 0.92))
 			_yaz(r.get_center() + Vector2(0, 11), ad[k], 30, Color.WHITE, true)
@@ -127,7 +154,11 @@ func _draw() -> void:
 	if sol_id >= 0:
 		draw_circle(sol_merkez, 90, Color(1, 1, 1, 0.12))
 		draw_circle(sol_merkez + (sol_nokta - sol_merkez).limit_length(90), 40, Color(1, 1, 1, 0.4))
-	_yaz(Vector2(24, 40), "KADIKÖY", 28, Color(1, 0.82, 0.25))
+	var ilce_adi := ""
+	for i in oyun.ILCE:
+		if i[0] == oyun.ilce:
+			ilce_adi = i[1]
+	_yaz(Vector2(24, 40), "%s · %s" % [ilce_adi, Hava.AD[oyun.hava.tur]], 28, Color(1, 0.82, 0.25))
 	_yaz(Vector2(24, 72), "Kalan rakip: %d" % oyun.kalan(), 22)
 	if oyun.durum == "heli" or oyun.durum == "atla" or oyun.durum == "parasut":
 		_yaz(Vector2(s.x / 2, 90), "İrtifa %d m" % int(oyun.poz.y), 26, Color.WHITE, true)

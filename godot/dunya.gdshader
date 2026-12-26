@@ -7,6 +7,8 @@ uniform sampler2D beton:source_color,filter_linear_mipmap_anisotropic,repeat_ena
 uniform sampler2D siva_n:hint_normal,repeat_enable;
 uniform sampler2D tugla_n:hint_normal,repeat_enable;
 uniform sampler2D tabela:source_color,filter_linear_mipmap;
+global uniform float islak;
+global uniform float kar;
 varying vec3 wp;
 varying vec3 wn;
 float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
@@ -46,6 +48,10 @@ void fragment(){
 	ALBEDO=(m==23)?c:pow(c,vec3(1.6))*1.15;
 	if(m==20||m==21)ALBEDO=c*c*1.1+c*.05;
 	ROUGHNESS=ro;METALLIC=me;SPECULAR=sp;
+	// yağmurda koyulaşıp parlar, karda yatay yüzeyler beyazlar
+	ALBEDO*=1.-islak*.22;ROUGHNESS=mix(ROUGHNESS,ROUGHNESS*.45,islak);
+	float ortu=kar*smoothstep(.55,.85,n.y)*smoothstep(.2,.45,h(floor(wp*1.6))*.35+kar*.5);
+	ALBEDO=mix(ALBEDO,vec3(.78,.8,.84),ortu);ROUGHNESS=mix(ROUGHNESS,.7,ortu);METALLIC*=1.-ortu;
 	vec3 B=vec3(0.,1.,0.);
 	if(m==20&&abs(n.y)<.5){vec3 t2=nm*2.-1.;n=normalize(n+T*t2.x*.7+B*t2.y*.7);}
 	NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);

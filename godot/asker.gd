@@ -16,6 +16,15 @@ var silah: MeshInstance3D
 var tur := "rifle"
 var durum := ""
 var nisan := 0.0  # silahın yukarı/aşağı açısı
+var sars := 0.0   # vurulunca gövdenin geriye savrulması
+var kollar: Kollar
+var sim: PhysicalBoneSimulator3D
+# kemik, ucundaki kemik, yarıçap, kütle, eklem, serbestlik (derece)
+const GOVDE := [["Bip01 Pelvis","Bip01 Spine1",0.13,12.0,"kok",0],["Bip01 Spine1","Bip01 Neck",0.14,18.0,"koni",22],
+	["Bip01 Head","",0.1,5.0,"koni",35],["Bip01 R UpperArm","Bip01 R Forearm",0.055,2.5,"koni",80],["Bip01 L UpperArm","Bip01 L Forearm",0.055,2.5,"koni",80],
+	["Bip01 R Forearm","Bip01 R Hand",0.045,1.8,"koni",65],["Bip01 L Forearm","Bip01 L Hand",0.045,1.8,"koni",65],
+	["Bip01 R Thigh","Bip01 R Calf",0.085,8.0,"koni",55],["Bip01 L Thigh","Bip01 L Calf",0.085,8.0,"koni",55],
+	["Bip01 R Calf","Bip01 R Foot",0.065,4.5,"koni",60],["Bip01 L Calf","Bip01 L Foot",0.065,4.5,"koni",60]]
 
 static func animasyonlar(kemikler: Skeleton3D) -> AnimationLibrary:
 	if kutuphane:
@@ -75,9 +84,9 @@ func kur(no: int, silah_turu: String, silah_mesh: Mesh) -> void:
 	oynatici = AnimationPlayer.new()
 	model.add_child(oynatici)
 	oynatici.add_animation_library("", animasyonlar(iskelet))
-	var k := Kollar.new()
-	k.asker = self
-	iskelet.add_child(k)
+	kollar = Kollar.new()
+	kollar.asker = self
+	iskelet.add_child(kollar)
 	silah = MeshInstance3D.new()
 	silah.mesh = silah_mesh
 	add_child(silah)
@@ -120,6 +129,11 @@ func _kol(s: Skeleton3D, yan: String, hedef: Vector3, dirsek: Vector3) -> void:
 	_cevir(s, on, el, o + yon * d)
 
 func kollari_kur(s: Skeleton3D) -> void:
+	if sars > 0.0:
+		var sp := s.find_bone("Bip01 Spine1")
+		var g := s.get_bone_global_pose(sp)
+		g.basis = Basis(Vector3.RIGHT, -0.35 * sars) * g.basis
+		s.set_bone_global_pose(sp, g)
 	var gogus := kemik_yeri(s, "Bip01 Spine2")
 	var don := Basis(Vector3.RIGHT, -nisan)
 	var kisa := tur == "pistol"
@@ -134,3 +148,60 @@ func kollari_kur(s: Skeleton3D) -> void:
 				if k >= 0:
 					s.set_bone_pose_rotation(k, s.get_bone_rest(k).basis.get_rotation_quaternion() * Quaternion(Vector3.BACK, 0.85))
 	silah.transform = Transform3D(don, kabza + don * Vector3(0, 0.03, 0.04))
+
+## gerçek fizikle yığılma: iskelet eklemli cisimlere dönüşür, silah elden düşer
+func oldur(yon: Vector3, vurulan_y: float) -> void:
+	oynatici.active = false
+	kollar.active = false
+	sim = PhysicalBoneSimulator3D.new()
+	iskelet.add_child(sim)
+	var cisim := {}
+	for g in GOVDE:
+		var k := iskelet.find_bone(g[0])
+		var boy := 0.2
+		if g[1] != "":
+			boy = (iskelet.get_bone_global_rest(iskelet.find_bone(g[1])).origin - iskelet.get_bone_global_rest(k).origin).length()
+		var p := PhysicalBone3D.new()
+		p.bone_name = g[0]
+		p.mass = g[3]
+		p.collision_layer = 2
+		p.collision_mask = 1
+		p.friction = 0.9
+		p.linear_damp = 0.15
+		p.angular_damp = 2.5
+		var sek := CollisionShape3D.new()
+		var kap := CapsuleShape3D.new()
+		kap.radius = g[2]
+		kap.height = maxf(boy, g[2] * 2.0)
+		sek.shape = kap
+		p.add_child(sek)
+		sim.add_child(p)
+		var ofs := Transform3D(Basis(Vector3.BACK, -PI / 2), Vector3(boy / 2.0, 0, 0))
+		p.body_offset = ofs
+		p.joint_offset = ofs.affine_inverse()
+		if g[4] == "koni":
+			p.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
+			p.set("joint_constraints/swing_span", float(g[5]))
+			p.set("joint_constraints/twist_span", 20.0)
+		cisim[g[0]] = p
+	sim.physical_bones_start_simulation()
+	# mermi, vurduğu yeri iter
+	var hedef: String = "Bip01 Head" if vurulan_y > 1.5 else ("Bip01 Spine1" if vurulan_y > 0.95 else ["Bip01 R Thigh", "Bip01 L Thigh"].pick_random())
+	cisim[hedef].apply_central_impulse(yon * cisim[hedef].mass * randf_range(2.6, 4.0))
+	cisim["Bip01 Pelvis"].apply_central_impulse(yon * 14.0 + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)))
+	# silah ayrı bir cisim olarak düşer
+	var r := RigidBody3D.new()
+	r.collision_layer = 2
+	r.collision_mask = 1
+	r.mass = 3.0
+	var sk := CollisionShape3D.new()
+	var kutu := BoxShape3D.new()
+	kutu.size = Vector3(0.08, 0.16, 0.7)
+	sk.shape = kutu
+	sk.position.z = 0.25
+	r.add_child(sk)
+	get_parent().add_child(r)
+	r.global_transform = silah.global_transform
+	silah.reparent(r)
+	r.linear_velocity = yon * 1.5 + Vector3(0, 1.2, 0)
+	r.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3))
