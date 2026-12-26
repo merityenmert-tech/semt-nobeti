@@ -13,7 +13,7 @@ besiktas|Beşiktaş|41.0428|29.0050
 beykoz|Beykoz|41.1340|29.0940
 beylikduzu|Beylikdüzü|40.9630|28.6600
 beyoglu|Beyoğlu|41.0232|28.9772
-buyukcekmece|Büyükçekmece|41.0210|28.5800
+buyukcekmece|Büyükçekmece|41.0188|28.5835
 catalca|Çatalca|41.1435|28.4610
 cekmekoy|Çekmeköy|41.0340|29.1780
 esenler|Esenler|41.0340|28.8910
@@ -24,16 +24,16 @@ gaziosmanpasa|Gaziosmanpaşa|41.0575|28.9120
 gungoren|Güngören|41.0220|28.8770
 kadikoy|Kadıköy|40.9900|29.0250
 kagithane|Kağıthane|41.0810|28.9730
-kartal|Kartal|40.8900|29.1870
+kartal|Kartal|40.8862|29.1865
 kucukcekmece|Küçükçekmece|40.9800|28.7690
 maltepe|Maltepe|40.9188|29.1300
-pendik|Pendik|40.8775|29.2330
+pendik|Pendik|40.8748|29.2312
 sancaktepe|Sancaktepe|41.0020|29.2310
 sariyer|Sarıyer|41.1668|29.0560
-silivri|Silivri|41.0735|28.2465
+silivri|Silivri|41.0712|28.2470
 sultanbeyli|Sultanbeyli|40.9650|29.2670
 sultangazi|Sultangazi|41.1060|28.8680
-sile|Şile|41.1750|29.6120
+sile|Şile|41.1778|29.6108
 sisli|Şişli|41.0600|28.9870
 tuzla|Tuzla|40.8160|29.3000
 umraniye|Ümraniye|41.0256|29.0963
@@ -66,7 +66,7 @@ os.makedirs('www/harita',exist_ok=True); bad=[]; index=[]
 for line in D.split('\n'):
     kod,ad,lat,lon=line.split('|'); lat,lon=float(lat),float(lon); o=None
     # yalnız kıyıya kaydırılan ilçeler yeniden indirilir
-    if os.path.exists('www/harita/%s.js'%kod) and kod not in 'avcilar'.split(): index.append([kod,ad]); continue
+    if os.path.exists('www/harita/%s.js'%kod) and kod not in 'sile kartal pendik silivri buyukcekmece'.split(): index.append([kod,ad]); continue
     for k in (1,.75,.55,.4):
         dx,dy=.0045*k,.0032*k; S,W,N,E=lat-dy,lon-dx,lat+dy,lon+dx
         for attempt in range(3):
