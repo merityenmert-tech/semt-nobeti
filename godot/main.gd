@@ -5,7 +5,7 @@ const SES := {"rifle":"rifle","lmg":"rifle","sniper":"sniper","pistol":"pistol",
 
 const ILCE := [["kadikoy","Kadıköy"],["uskudar","Üsküdar"],["besiktas","Beşiktaş"],["sariyer","Sarıyer"],["beykoz","Beykoz"],["eyupsultan","Eyüpsultan"],["adalar","Adalar"],["kartal","Kartal"],["pendik","Pendik"],["tuzla","Tuzla"],["silivri","Silivri"],["buyukcekmece","B.Çekmece"],["sile","Şile"]]
 static var ilce := "kadikoy"
-static var secili_hava := "rastgele"
+static var secili_hava := "acik"
 static var secili_kahraman := 0
 var deniz: Dictionary
 var hava: Hava

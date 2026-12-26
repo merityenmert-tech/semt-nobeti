@@ -272,8 +272,8 @@ static func kur(oyun) -> Dictionary:
 	sm.set_shader_parameter("yarim", yarim)
 	var deniz := PlaneMesh.new()
 	deniz.size = Vector2(900, 900)
-	deniz.subdivide_width = 220
-	deniz.subdivide_depth = 220
+	deniz.subdivide_width = 130
+	deniz.subdivide_depth = 130
 	deniz.material = sm
 	var d: MeshInstance3D = oyun._ekle(deniz, false)
 	d.position.y = DENIZ
