@@ -1,0 +1,28 @@
+name: APK
+on:
+  workflow_dispatch:
+  push:
+    paths: [www/**, android/**, .github/workflows/apk.yml]
+permissions:
+  contents: write
+concurrency: apk
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - run: gradle -p android :app:assembleRelease --no-daemon
+      - name: İmzayı doğrula (güncelleme güvencesi)
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          GOT=$($BT/apksigner verify --print-certs $APK | awk '/SHA-256/{print $NF; exit}')
+          test "$GOT" = "$(cat android/imza.sha256)" || { echo "İmza değişmiş, yayın durduruldu"; exit 1; }
+          cp $APK semt-nobeti.apk
+      - name: Yayınla
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "v0.1.${GITHUB_RUN_NUMBER}" semt-nobeti.apk --title "Deneme 0.1.${GITHUB_RUN_NUMBER}" --notes "Kadıköy deneme sürümü. Harita verisi © OpenStreetMap katkıcıları (ODbL)." --latest

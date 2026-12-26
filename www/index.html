@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Semt Nöbeti: Kadıköy</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#101820;color:#fff;font-family:system-ui,sans-serif}
+canvas#c,canvas#h{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+canvas#h{pointer-events:none}
+.scr{position:fixed;inset:0;background:#101820dd;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;overflow:auto;text-align:center}
+.scr.on{display:flex}
+h1{color:#ffc45c;font-size:28px}
+button{font:inherit;color:#fff;border:0;border-radius:10px;background:#24384a;padding:11px 16px}
+#list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:720px}
+#list button{width:165px}#list small{display:block;opacity:.7}
+#list button.sel{background:#ffc45c;color:#1a1200}
+.big{background:#ffc45c;color:#1a1200;font-weight:700;min-width:220px}
+small.t{opacity:.6;font-size:12px}
+.b{position:fixed;border-radius:50%;background:#0007;border:2px solid #fff5;width:66px;height:66px;font-size:13px;font-weight:700;padding:0;display:none;touch-action:none}
+#fire{right:max(30px,env(safe-area-inset-right));bottom:70px;width:92px;height:92px;background:#c0362c99}
+#med{right:140px;bottom:24px}#rel{right:34px;bottom:180px}
+</style></head><body>
+<canvas id="c"></canvas><canvas id="h"></canvas>
+<button class="b" id="fire">ATEŞ</button><button class="b" id="med">CAN</button><button class="b" id="rel">DOLDUR</button>
+<style>#menu{left:34%;background:#101820d9;justify-content:safe center}</style>
+<div class="scr on" id="menu"><h1>SEMT NÖBETİ · KADIKÖY</h1><p>Karakterini seç. Sis daralırken 14 rakibi etkisiz hale getir.</p>
+<div id="list"></div><button class="big" id="go">Göreve başla</button>
+<p>Sol parmak: yürü · Sağ tarafı sürükle: etrafa bak · ATEŞ: en yakın hedefe yardımlı nişan</p>
+<small class="t">Harita verisi © OpenStreetMap katkıcıları</small></div>
+<div class="scr" id="end"><h1 id="et"></h1><p id="ed"></p><button class="big" id="again">Tekrar oyna</button></div>
+<script src="harita.js"></script><script src="karakter.js"></script><script src="oyun.js"></script>
+</body></html>
