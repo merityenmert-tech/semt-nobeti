@@ -1,32 +1,32 @@
 # 39 ilçenin merkezinden gerçek harita kesiti indirir: www/harita/<kod>.js  (© OpenStreetMap katkıcıları, ODbL)
 import json, math, os, sys, time, urllib.request, urllib.error, xml.etree.ElementTree as ET
 D="""adalar|Adalar|40.8743|29.1290
-arnavutkoy|Arnavutköy|41.1848|28.7405
+arnavutkoy|Arnavutköy|41.3452|28.6872
 atasehir|Ataşehir|40.9835|29.1275
-avcilar|Avcılar|40.9797|28.7216
+avcilar|Avcılar|40.9756|28.7212
 bagcilar|Bağcılar|41.0390|28.8567
 bahcelievler|Bahçelievler|41.0006|28.8617
-bakirkoy|Bakırköy|40.9783|28.8743
+bakirkoy|Bakırköy|40.9718|28.8740
 basaksehir|Başakşehir|41.1075|28.8025
 bayrampasa|Bayrampaşa|41.0457|28.9010
 besiktas|Beşiktaş|41.0428|29.0050
 beykoz|Beykoz|41.1340|29.0940
-beylikduzu|Beylikdüzü|41.0010|28.6420
-beyoglu|Beyoğlu|41.0262|28.9748
+beylikduzu|Beylikdüzü|40.9630|28.6600
+beyoglu|Beyoğlu|41.0232|28.9772
 buyukcekmece|Büyükçekmece|41.0210|28.5800
 catalca|Çatalca|41.1435|28.4610
 cekmekoy|Çekmeköy|41.0340|29.1780
 esenler|Esenler|41.0340|28.8910
 esenyurt|Esenyurt|41.0340|28.6800
 eyupsultan|Eyüpsultan|41.0478|28.9338
-fatih|Fatih|41.0070|28.9785
+fatih|Fatih|41.0168|28.9740
 gaziosmanpasa|Gaziosmanpaşa|41.0575|28.9120
 gungoren|Güngören|41.0220|28.8770
 kadikoy|Kadıköy|40.9900|29.0250
 kagithane|Kağıthane|41.0810|28.9730
 kartal|Kartal|40.8900|29.1870
-kucukcekmece|Küçükçekmece|40.9930|28.7750
-maltepe|Maltepe|40.9240|29.1310
+kucukcekmece|Küçükçekmece|40.9800|28.7690
+maltepe|Maltepe|40.9188|29.1300
 pendik|Pendik|40.8775|29.2330
 sancaktepe|Sancaktepe|41.0020|29.2310
 sariyer|Sarıyer|41.1668|29.0560
@@ -38,7 +38,7 @@ sisli|Şişli|41.0600|28.9870
 tuzla|Tuzla|40.8160|29.3000
 umraniye|Ümraniye|41.0256|29.0963
 uskudar|Üsküdar|41.0225|29.0076
-zeytinburnu|Zeytinburnu|40.9940|28.9050"""
+zeytinburnu|Zeytinburnu|40.9838|28.9060"""
 def convert(xml,S,W,N,E,ad):
     KX,KY=111320*math.cos(math.radians((S+N)/2)),110540
     xy=lambda lat,lon:[round((lon-(W+E)/2)*KX,1),round(-(lat-(S+N)/2)*KY,1)]
@@ -65,6 +65,8 @@ def convert(xml,S,W,N,E,ad):
 os.makedirs('www/harita',exist_ok=True); bad=[]; index=[]
 for line in D.split('\n'):
     kod,ad,lat,lon=line.split('|'); lat,lon=float(lat),float(lon); o=None
+    # yalnız kıyıya kaydırılan ilçeler yeniden indirilir
+    if os.path.exists('www/harita/%s.js'%kod) and kod not in 'maltepe bakirkoy zeytinburnu fatih beyoglu avcilar beylikduzu kucukcekmece arnavutkoy'.split(): index.append([kod,ad]); continue
     for k in (1,.75,.55,.4):
         dx,dy=.0045*k,.0032*k; S,W,N,E=lat-dy,lon-dx,lat+dy,lon+dx
         for attempt in range(3):
