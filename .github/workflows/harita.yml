@@ -1,0 +1,25 @@
+name: Harita verisi
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/harita.yml]
+permissions:
+  contents: write
+jobs:
+  indir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: OpenStreetMap'ten Kadıköy
+        run: |
+          mkdir -p data
+          Q='[out:json][timeout:90];(way["building"](40.9868,29.0205,40.9932,29.0295);way["highway"](40.9868,29.0205,40.9932,29.0295);way["natural"="coastline"](40.9840,29.0150,40.9970,29.0330);way["leisure"="park"](40.9868,29.0205,40.9932,29.0295);node["historic"](40.9868,29.0205,40.9932,29.0300);node["amenity"="ferry_terminal"](40.9868,29.0205,40.9932,29.0295););out geom;'
+          for U in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter; do
+            curl -sf --max-time 120 -A "semt-nobeti-oyun" --data-urlencode "data=$Q" "$U" -o data/kadikoy.osm.json && python3 -c "import json;assert len(json.load(open('data/kadikoy.osm.json'))['elements'])>100" && break
+          done
+          python3 -c "import json;print(len(json.load(open('data/kadikoy.osm.json'))['elements']))"
+      - name: Kaydet
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add data && git commit -m "Kadıköy harita verisi (© OpenStreetMap katkıcıları)" && git push
