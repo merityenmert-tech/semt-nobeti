@@ -27,11 +27,11 @@ small.t{opacity:.6;font-size:12px}
 <div class="scr on" id="menu"><h1 id="title">SEMT NÖBETİ</h1><p id="prog"></p><label>İlçe seç: <select id="ilce"></select></label>
 <div id="list"></div><button class="big" id="go">Göreve başla</button>
 <p>Sol parmak: az it yürü, sona it koş · Sağ tarafı sürükle: bak</p>
-<small class="t">Harita © OpenStreetMap katkıcıları · Asker modelleri ve hareketler: Microsoft Rocketbox (MIT)</small></div>
+<small class="t">Harita © OpenStreetMap katkıcıları · Asker modelleri ve hareketler: Microsoft Rocketbox (MIT) · Doku: ambientCG, ses: OpenGameArt (CC0)</small></div>
 <div class="scr" id="end"><h1 id="et"></h1><p id="ed"></p><button class="big" id="next">Sonraki ilçe</button><button id="again">Menüye dön</button></div>
 <script src="harita/liste.js"></script>
 <script>var ILCEKOD='kadikoy';try{ILCEKOD=localStorage.getItem('ilce')||ILCEKOD}catch(e){}if(!ILCELER.some(i=>i[0]==ILCEKOD))ILCEKOD='kadikoy';document.write('<script src="harita/'+ILCEKOD+'.js"><\/script>')</script>
 <script src="karakter.js"></script><script src="asker/anim.js"></script>
 <script src="asker/av0.js"></script><script src="asker/av1.js"></script><script src="asker/av2.js"></script><script src="asker/av3.js"></script><script src="asker/av4.js"></script><script src="asker/av5.js"></script><script src="asker/av6.js"></script><script src="asker/av7.js"></script>
-<script src="asker.js"></script><script src="sehir.js"></script><script src="oyun.js"></script>
+<script src="asker.js"></script><script src="sehir.js"></script><script src="doku.js"></script><script src="ses.js"></script><script src="oyun.js"></script>
 </body></html>

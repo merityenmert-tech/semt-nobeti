@@ -65,7 +65,9 @@ void main(){vec3 v=aP;float mt=aM;
  if(tilt!=0.){vec2 r=vec2(v.y-1.,v.z);v.y=1.+r.x*cos(tilt)-r.y*sin(tilt);v.z=r.y*cos(tilt)+r.x*sin(tilt);vec2 m2=vec2(nn.y,nn.z);nn.y=m2.x*cos(tilt)-m2.y*sin(tilt);nn.z=m2.y*cos(tilt)+m2.x*sin(tilt);}
  v*=sc;float c=cos(T.w),s=sin(T.w);mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
  O=aP;P=(M*vec4(R*v+T.xyz,1.)).xyz;N=mat3(M)*(R*nn);K=aC;Mt=mt;gl_Position=VP*vec4(P,1.);}`,
-`in vec3 P,N,K,O;in float Mt;uniform vec3 eye;uniform sampler2D ground;uniform vec2 half_;uniform float time,flash,fogK;uniform sampler2D signs;out vec4 o;
+`in vec3 P,N,K,O;in float Mt;uniform vec3 eye;uniform sampler2D ground;uniform mediump sampler2DArray doku;uniform vec2 half_;uniform float time,flash,fogK;uniform sampler2D signs;out vec4 o;
+vec3 dk(float L,vec2 uv){return texture(doku,vec3(uv,L)).rgb;}
+float oran(float L,vec2 uv){return dot(dk(L,uv),vec3(.33))/max(dot(textureLod(doku,vec3(.5,.5,L),9.).rgb,vec3(.33)),.05);}
 float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
 float nse(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){int m=int(Mt+.5);vec3 n=normalize(N),v=normalize(eye-P);vec3 c=K;float sp=.04,pw=8.,al=1.;
@@ -82,13 +84,16 @@ void main(){int m=int(Mt+.5);vec3 n=normalize(N),v=normalize(eye-P);vec3 c=K;flo
  if(m==6){float a=nse(O*17.),b=nse(O*29.+5.);if(a>.57)c*=.55;else if(b>.62)c=mix(c,vec3(.48,.43,.3),.75);}
  if(m==7)c*=.62+.7*nse(O*vec3(30.,260.,30.));
  if(m==20){vec2 t=normalize(vec2(-n.z,n.x));float a=dot(P.xz,t),fy=fract(P.y/3.1),fx=fract(a/2.4);
-  c*=.88+.2*nse(P*1.7)+.08*nse(P*9.);
+  vec2 duv=vec2(a,-P.y)/2.4;
+  if(K.r>K.b*1.55&&K.r<.8)c=mix(dk(3.,duv),c,.25)*1.15;else c*=pow(oran(2.,duv*.8),1.5);
+  c*=.9+.14*nse(P*.45);if(P.y<.5)c*=.75;
   if(P.y<3.){if(fy>.78)c=mix(vec3(.7,.16,.12),vec3(.12,.35,.5),step(.5,h(vec3(floor(a/4.8),1.,2.))));else if(fract(a/4.8)>.08&&P.y>.15){c=vec3(.13,.18,.2)+.18*nse(vec3(a*1.3,P.y*2.,0.));sp=.4;pw=30.;}}
-  else{if(fx>.24&&fx<.76&&fy>.28&&fy<.8){float lit=h(vec3(floor(a/2.4),floor(P.y/3.1),3.));c=mix(vec3(.14,.2,.27),vec3(.45,.55,.66),fy*.6+.2*lit);sp=.5;pw=40.;if(abs(fx-.5)<.015||abs(fy-.62)<.012)c=vec3(.85);}
+  else{if(fx>.24&&fx<.76&&fy>.28&&fy<.8){float lit=h(vec3(floor(a/2.4),floor(P.y/3.1),3.));c=mix(vec3(.1,.15,.2),vec3(.4,.5,.62),fy*.6+.2*lit);c=mix(c,vec3(.72,.82,.95),pow(1.-abs(dot(n,v)),2.)*.6+.12*nse(vec3(a*.35,P.y*.35,0.)));sp=.9;pw=80.;if(abs(fx-.5)<.015||abs(fy-.62)<.012)c=vec3(.85);}
    else if(fy>.22&&fy<.28&&fx>.2&&fx<.8)c*=1.3;}}
- if(m==21){c*=.8+.35*nse(P*2.5);c*=.88+.12*step(.3,fract(P.x*2.+P.z));}
- if(m==22){vec2 uv=(P.xz+half_)/(2.*half_);bool in_=uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.;c=in_?texture(ground,uv).rgb:vec3(.106,.416,.55);c*=.93+.14*nse(P*3.);
-  if(c.b>c.r*1.6){float w=nse(vec3(P.x*.5+time*.5,P.z*.5-time*.3,time*.2))+.5*nse(vec3(P.x*1.7-time,P.z*1.7,0.));c*=.8+.3*w;n=normalize(vec3((w-.75)*.35,1.,(nse(P*.9+time)-.5)*.3));sp=.6;pw=60.;}}
+ if(m==21){if(K.r>K.b*1.4)c=mix(dk(4.,P.xz/2.6),c,.3)*1.15;else c*=oran(5.,P.xz/3.);c*=.92+.16*nse(P*.6);}
+ if(m==22){vec2 uv=(P.xz+half_)/(2.*half_);bool in_=uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.;c=in_?texture(ground,uv).rgb:vec3(.106,.416,.55);bool su=c.b>c.r*1.6,cim=c.g>c.r*1.15&&!su;
+  if(!su){float sat=abs(c.r-c.b);if(c.r<.36&&sat<.04)c*=pow(oran(0.,P.xz/3.2),1.4)*1.05;else if(cim)c*=.7+.6*nse(P*4.)+.15*(nse(P*.5)-.5);else if(c.r<.85)c=mix(c,dk(1.,P.xz/2.6)*1.1,.72);c*=.94+.12*nse(P*.35);}
+  if(su){float w=nse(vec3(P.x*.5+time*.5,P.z*.5-time*.3,time*.2))+.5*nse(vec3(P.x*1.7-time,P.z*1.7,0.));c*=.8+.3*w;n=normalize(vec3((w-.75)*.35,1.,(nse(P*.9+time)-.5)*.3));sp=.6;pw=60.;}}
  vec3 key=normalize(vec3(-.45,.75,.48));float d=max(dot(n,key),0.),amb=.5+.5*n.y;
  vec3 l=pow(c,vec3(2.2))*(vec3(1.8,1.6,1.35)*d+mix(vec3(.3,.26,.22),vec3(.5,.58,.72),amb));
  l+=sp*pow(max(dot(n,normalize(key+v)),0.),pw)*vec3(1.,.95,.85);l=l/(1.+l*.25);l=pow(l,vec3(1./2.2));
@@ -148,6 +153,9 @@ const WORLD=world(),DETAY=[...parcalar.values()].map(c=>({x:c.x,z:c.z,b:mkbuf(ne
  UZAK=ANIT.filter(a=>!a.local).map(a=>{const P=Parca();YAPI[a.tip](P,0,0);return{a,b:mkbuf(new Float32Array(P.a))}}),HAYAT=makeHayat(),GOK=makeGok(),SHADOW=disc(.45,24,.02),CAN=kit('#f2f2ee','#1f9d55',true),CEPHANE=kit('#59613f','#d2a84b',false);
 const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,tex2d);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 {const t=gl.createTexture();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,tabelaDokusu());gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0)}
+{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,10,gl.RGBA8,512,512,6);
+ gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D_ARRAY,an.TEXTURE_MAX_ANISOTROPY_EXT,4);gl.activeTexture(gl.TEXTURE0);
+ ['asfalt','kaldirim','siva','tugla','kiremit','beton'].forEach((k,i)=>{const im=new Image();im.onload=()=>{gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.activeTexture(gl.TEXTURE0)};im.src=DOKU[k]})}
 const zoneBuf=(()=>{const a=[];for(let i=0;i<64;i++){const t=i/64*6.2832,u=(i+1)/64*6.2832,A=[Math.cos(t),0,Math.sin(t)],B=[Math.cos(u),0,Math.sin(u)];for(const p of[A,B,[B[0],1,B[2]],A,[B[0],1,B[2]],[A[0],1,A[2]]])vert(a,p,[0,1,0],[0,0,0],25)}return new Float32Array(a)})();
 const zoneGL=mkbuf(zoneBuf,true),fxGL=mkbuf(new Float32Array(10*6*80),true);
 
@@ -156,7 +164,10 @@ const GUNS={rifle:{ad:'Piyade tüfeği',dmg:24,cd:.13,mag:30,range:90,re:1.6},sn
 const HEROES=[['KAAN',0,'rifle','Timin lideri'],['ELİF',6,'sniper','Keskin nişancı'],['BARAN',2,'lmg','Ağır silahçı, zırhlı'],['ZEYNEP',7,'pistol','Sağlıkçı'],['ARDA',1,'rifle','Hızlı koşar'],['CEMAL',3,'pompa','Yakın dövüş'],['DENİZ',4,'av','İzci'],['YİĞİT',5,'sniper','Uzak mesafe']];
 const me={hi:0};let G=null,state='menu',ac=null,noise=null,zoom=false,meAv=null,meAct={u:0,aim:0,cr:0};
 function sound(v,d,f){if(!ac)return;const s=ac.createBufferSource(),g=ac.createGain(),lp=ac.createBiquadFilter();s.buffer=noise;lp.type='lowpass';lp.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);s.connect(lp).connect(g).connect(ac.destination);s.start();s.stop(ac.currentTime+d)}
-function audio(){try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}ac.resume()}catch(e){ac=null}}
+const SESBUF={},SESAD={pistol:'pistol',rifle:'rifle',lmg:'rifle',sniper:'sniper',pompa:'shotgun',av:'shotgun'};
+function atis(kind,vol,frek,hiz=1){const b=SESBUF[SESAD[kind]];if(!ac||!b){sound(vol*.5,.15,frek);return}const s=ac.createBufferSource(),g=ac.createGain(),lp=ac.createBiquadFilter();s.buffer=b;s.playbackRate.value=hiz*(.95+Math.random()*.1);lp.type='lowpass';lp.frequency.value=frek;g.gain.value=vol;s.connect(lp).connect(g).connect(ac.destination);s.start()}
+function sesYukle(){if(!ac)return;for(const k in SESLER){const bin=atob(SESLER[k].split(',')[1]),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);ac.decodeAudioData(a.buffer,b=>SESBUF[k]=b,()=>{})}}
+function audio(){try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;sesYukle()}ac.resume()}catch(e){ac=null}}
 function choose(i){me.hi=i;meAv=Asker.load(HEROES[i][1]);[...$('list').children].forEach((b,k)=>b.classList.toggle('sel',k==i))}
 const feed=t=>{G.feed.push({t,l:4});if(G.feed.length>4)G.feed.shift()};
 function equip(k){const p=G.p;G.gun=GUNS[k];G.kind=k;p.ammo=G.gun.mag;p.res=G.gun.mag*(k=='pistol'?6:4);p.re=0}
@@ -188,7 +199,7 @@ function aimRay(range){const{eye,d,dist}=camera(),from=Math.max(.5,dist*.8);let 
  for(const e of G.foes){if(e.y>0)continue;const ex=e.x-eye[0],ez=e.z-eye[2],h=Math.hypot(d[0],d[2])||1,t=(ex*d[0]+ez*d[2])/(h*h);if(t<from||t>bt+.6)continue;
   const miss=Math.abs(ex*d[2]-ez*d[0])/h,y=eye[1]+d[1]*t,help=.45+t*.008;if(miss<help&&y>-help*.5&&y<(e.boss?2.05:1.88)+help*.5){best=e;bt=t;head=miss<.2&&y>1.58&&y<1.98}}
  const t=best?bt:wall;return{e:best,head,p:[eye[0]+d[0]*t,eye[1]+d[1]*t,eye[2]+d[2]*t]}}
-function shoot(){const p=G.p,g=G.gun;if(G.air||p.cd>0||p.re>0)return;if(p.ammo<=0){reload();return}p.cd=g.cd;p.ammo--;meAct.aimT=1.4;sound(.35,.16,g.dmg>60?900:2600);
+function shoot(){const p=G.p,g=G.gun;if(G.air||p.cd>0||p.re>0)return;if(p.ammo<=0){reload();return}p.cd=g.cd;p.ammo--;meAct.aimT=1.4;atis(G.kind,.7,16000,G.kind=='lmg'?.85:1);
  const h=aimRay(g.range),s=Math.sin(p.yaw),c=Math.cos(p.yaw),L_={pistol:.5,sniper:.98,lmg:.9,pompa:.88,av:.86,rifle:.8}[G.kind];
  const muz=[p.x-c*.12+s*L_,1.45-.5*meAct.cr+Math.sin(p.pitch)*(L_-.1),p.z+s*.12+c*L_];
  G.fx.push({a:muz,b:h.p,t:.07,c:[1,.85,.35]});G.fx.push({a:muz,b:[muz[0]+s*.28,muz[1],muz[2]+c*.28],t:.05,c:[1,.95,.6],w:.09});
@@ -248,7 +259,7 @@ function update(dt){const p=G.p;G.clock+=dt;p.cd-=dt;G.hit=Math.max(0,G.hit-dt);
   if(e.stuck>0){e.stuck-=dt;yaw=e.sy;go=Math.max(go,2.5)}
   let moved=0;if(go){const ox=e.x,oz=e.z;move(e,Math.sin(yaw)*go*dt,Math.cos(yaw)*go*dt);moved=Math.hypot(e.x-ox,e.z-oz)/dt;if(moved<go*.4){e.stuck=rnd(.3,.8);e.sy=yaw+rnd(1,2.5)*(Math.random()<.5?-1:1)}}
   e.yaw=e.see?Math.atan2(dx,dz):yaw;{const A=e.act;A.sp=(A.sp||0)+(moved-(A.sp||0))*Math.min(1,dt*8);A.u+=dt*moved/Asker.stride(A.sp);A.move=moved>.2?angd(yaw,e.yaw):0;A.aim+=((e.see?1:0)-A.aim)*Math.min(1,dt*6);A.cr+=((e.see&&!go&&d>9?1:0)-A.cr)*Math.min(1,dt*4)}
-  if(e.see&&e.cd<=0){e.cd=e.boss?.45:rnd(1,2);sound(clamp(.3-d/260,.03,.3),.14,1500);const hit=Math.random()<clamp(.65-d/100,.1,.55)*(p.crouch?.6:1);
+  if(e.see&&e.cd<=0){e.cd=e.boss?.45:rnd(1,2);atis(e.boss?'lmg':'rifle',clamp(.5-d/130,.04,.45),clamp(9000-d*150,900,9000));const hit=Math.random()<clamp(.65-d/100,.1,.55)*(p.crouch?.6:1);
    G.fx.push({a:[e.x+Math.sin(e.yaw)*.8,1.35,e.z+Math.cos(e.yaw)*.8],b:[p.x+(hit?0:rnd(-2,2)),1.3-.45*meAct.cr,p.z+(hit?0:rnd(-2,2))],t:.08,c:[1,.4,.3]});if(hit)hurt(e.boss?10:6)}}
  for(const d of G.dead)d.t+=dt;G.dead=G.dead.filter(d=>d.t<20);
  G.foes=G.foes.filter(e=>{if(e.hp>0)return true;G.kills++;G.dead.push({e,t:0});feed(e.boss?'Gece Patronu etkisiz!':'Rakip etkisiz hale getirildi');sound(.2,.3,400);return false});
@@ -280,7 +291,7 @@ function frame(t){let eye,at,fov=1.05;
  else{const c_=camera();eye=c_.eye;at=add(eye,c_.d);if(zoom&&!G.air)fov=G.kind=='sniper'?.3:.62}
  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.68,.76,.84,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
  GOK(nz(sub(at,eye)),fov,VW/VH,t);
- const VP=mm(persp(fov,VW/VH,.15,900),look(eye,at));gl.useProgram(S.P);gl.uniformMatrix4fv(S.u('VP'),false,VP);gl.uniform3fv(S.u('eye'),eye);gl.uniform1i(S.u('ground'),0);gl.uniform1i(S.u('signs'),2);gl.uniform1f(S.u('fogK'),1);gl.uniform2f(S.u('half_'),HW,HH);gl.uniform1f(S.u('time'),t);gl.uniform1f(S.u('flash'),0);gl.uniformMatrix4fv(S.u('M'),false,IDENT);gl.bindTexture(gl.TEXTURE_2D,tex);
+ const VP=mm(persp(fov,VW/VH,.15,900),look(eye,at));gl.useProgram(S.P);gl.uniformMatrix4fv(S.u('VP'),false,VP);gl.uniform3fv(S.u('eye'),eye);gl.uniform1i(S.u('ground'),0);gl.uniform1i(S.u('signs'),2);gl.uniform1i(S.u('doku'),3);gl.uniform1f(S.u('fogK'),1);gl.uniform2f(S.u('half_'),HW,HH);gl.uniform1f(S.u('time'),t);gl.uniform1f(S.u('flash'),0);gl.uniformMatrix4fv(S.u('M'),false,IDENT);gl.bindTexture(gl.TEXTURE_2D,tex);
  put(WORLD,0,0,0,0);
  {const f=nz([at[0]-eye[0],0,at[2]-eye[2]]),R=eye[1]>30?230:125;for(const d of DETAY){const dx=d.x-eye[0],dz=d.z-eye[2];if(Math.hypot(dx,dz)<R&&dx*f[0]+dz*f[2]>-55)put(d.b,0,0,0,0)}}
  /* uzaktaki simgeler gerçek yönlerinde görünür (uzaklık sıkıştırılmış) */

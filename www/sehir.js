@@ -75,10 +75,31 @@ function cepheler(parca,blds){const awn=['#b3261e','#1d5c7a','#2f6b3a','#c07b1e'
   if(r<5){P.lathe(cx-1.2,cz,[[.04,b.h],[.04,b.h+.8]],'#777777',6);P.lathe(cx-1.2,cz,[[0,b.h+.8],[.55,b.h+1],[.6,b.h+1.08]],'#e4e6e8',10)}
   if(r==7)P.lathe(cx,cz-1.3,[[.75,b.h+.3],[.75,b.h+1.6],[0,b.h+1.85]],'#2f6ea8',12)}}
 /* araçlar: ileri yön +z */
-function arac(renk,taksi){const P=Parca();P.box(0,.62,0,.86,.3,2.05,renk);P.box(0,1.13,-.18,.78,.23,1.05,'#24333f');P.box(0,1.4,-.22,.79,.06,.9,renk);for(const z of[-.95,-.15,.6])for(const x of[-.79,.79])P.box(x,1.14,z,.025,.23,.05,renk);
- for(const x of[-.82,.82])for(const z of[-1.3,1.3]){const c=col('#15161a'),h=col('#aab0b6');for(let i=0;i<14;i++){const a=i/14*6.2832,b=(i+1)/14*6.2832,p=(t,s,r)=>[x+s*.13,.34+Math.sin(t)*r,z+Math.cos(t)*r];P.quad(p(a,-1,.34),p(b,-1,.34),p(b,1,.34),p(a,1,.34),[0,Math.sin(a),Math.cos(a)],c);const s=Math.sign(x);P.tri([x+s*.135,.34,z],p(a,s,.34),p(b,s,.34),[s,0,0],c);P.tri([x+s*.14,.34,z],p(a,s*1.05,.2),p(b,s*1.05,.2),[s,0,0],h)}}
- for(const x of[-.55,.55]){P.box(x,.68,2.06,.18,.09,.02,'#fff6cf');P.box(x,.68,-2.06,.18,.09,.02,'#c4231c')}P.box(0,.45,2.07,.86,.1,.05,'#2a2d31');P.box(0,.45,-2.07,.86,.1,.05,'#2a2d31');P.box(0,.6,-2.1,.26,.08,.01,'#eeeeee');
- if(taksi){P.box(0,1.56,-.2,.3,.1,.14,'#ffd21a');P.box(0,1.56,-.05,.22,.05,.01,'#111111')}return P.a}
+/* kesitlerden yumuşak yüzey: R[istasyon][nokta]=[x,y,z] */
+function yuzey(P,R,renk,m=3){const n=R.length,k=R[0].length,nr=R.map((r,i)=>r.map((p,j)=>{const a=R[Math.min(i+1,n-1)][j],b=R[Math.max(i-1,0)][j],d=r[Math.min(j+1,k-1)],e=r[Math.max(j-1,0)];let v=nz(cr(sub(a,b),sub(d,e)));const out=[p[0],p[1]-.8,0];if(dot(v,out)<0)v=mul(v,-1);return v}));
+ for(let i=0;i<n-1;i++)for(let j=0;j<k-1;j++){const c=col(typeof renk=='function'?renk(i,j):renk);for(const[a,b]of[[i,j],[i+1,j],[i+1,j+1],[i,j],[i+1,j+1],[i,j+1]]){const p=R[a][b],v=nr[a][b];P.a.push(p[0],p[1],p[2],v[0],v[1],v[2],c[0],c[1],c[2],m)}}}
+function arac(renk,taksi){const P=Parca(),CAM='#1c2b38';
+ /* gövde: z, yarı genişlik, alt, bel */
+ const govde=[[-2.18,.5,.55,.7],[-2.12,.72,.42,.86],[-1.9,.84,.34,.95],[-1.2,.88,.32,.96],[-.3,.88,.32,.94],[.7,.88,.32,.93],[1.2,.87,.32,.87],[1.75,.84,.34,.8],[2.08,.74,.4,.72],[2.18,.5,.5,.64]];
+ const kesit=([z,w,y0,y1])=>{const h=[[w*.8,y0-.02],[w*.97,y0+.08],[w,y0+.24],[w*.99,y1-.14],[w*.93,y1-.02],[w*.6,y1+.03],[0,y1+.045]];return[...h.map(([x,y])=>[x,y,z]),...h.slice(0,-1).reverse().map(([x,y])=>[-x,y,z])]};
+ yuzey(P,govde.map(kesit),renk);
+ for(const i of[0,govde.length-1]){const R=kesit(govde[i]),z=govde[i][0];for(let j=0;j<R.length-1;j++)P.tri([0,.62,z],R[j],R[j+1],[0,0,Math.sign(z)],col(renk),3)}
+ /* cam ve tavan: z, bel yarı genişliği, tavan yarı genişliği, tavan yüksekliği */
+ const kabin=[[-1.55,.8,.74,.96],[-1.15,.82,.66,1.3],[-.75,.82,.64,1.45],[-.2,.82,.65,1.48],[.25,.82,.64,1.43],[.95,.8,.72,.94]];
+ const ust=([z,wb,wt,y])=>{const h=[[wb,.93],[wt+.04,y-.1],[wt-.08,y-.015],[0,y+.02]];return[...h.map(([x,v])=>[x,v,z]),...h.slice(0,-1).reverse().map(([x,v])=>[-x,v,z])]};
+ yuzey(P,kabin.map(ust),(i,j)=>j>=1&&j<=4&&i>=1&&i<=3?renk:(j>=2&&j<=3?CAM:CAM));
+ for(const x of[-1,1]){P.box(x*.74,1.18,-.22,.03,.25,.045,renk);P.box(x*.93,1.02,.78,.08,.07,.12,renk);P.box(x*.885,.62,-.25,.006,.006,1.15,'#111418');P.box(x*.89,.8,-.55,.012,.022,.1,'#c9ced4')}
+ for(const x of[-.79,.79])for(const z of[-1.34,1.34]){const s=Math.sign(x),lastik=col('#141518'),jant=col('#b9c0c7'),ic=col('#4a5057'),N_=20;
+  const p=(a,o,r)=>[x+s*o,.36+Math.sin(a)*r,z+Math.cos(a)*r];
+  for(let i=0;i<N_;i++){const a=i/N_*6.2832,b=(i+1)/N_*6.2832,nn=[0,Math.sin((a+b)/2),Math.cos((a+b)/2)];
+   P.quad(p(a,-.11,.36),p(b,-.11,.36),p(b,.1,.36),p(a,.1,.36),nn,lastik);P.quad(p(a,.1,.36),p(b,.1,.36),p(b,.13,.27),p(a,.13,.27),[s,nn[1]*.5,nn[2]*.5],lastik);
+   P.quad(p(a,.135,.27),p(b,.135,.27),p(b,.135,.22),p(a,.135,.22),[s,0,0],jant,3);P.tri(p(0,.11,0),p(a,.11,.22),p(b,.11,.22),[s,0,0],i%4<2?ic:jant,3);
+   /* çamurluk ağzı */
+   if(i<N_/2)P.quad(p(a,.115,.37),p(b,.115,.37),p(b,.115,.44),p(a,.115,.44),[s,0,0],col('#1b1e23'))}}
+ for(const x of[-.52,.52]){P.box(x,.66,2.15,.17,.07,.03,'#fff6cf');P.box(x,.74,-2.17,.17,.075,.03,'#b3170f')}
+ P.box(0,.62,2.17,.28,.08,.02,'#15171a');P.box(0,.43,2.1,.72,.09,.08,'#24272c');P.box(0,.45,-2.11,.72,.1,.08,'#24272c');P.box(0,.62,-2.2,.26,.065,.01,'#f2f2f2');P.box(0,.48,2.2,.26,.065,.01,'#f2f2f2');
+ if(taksi){P.box(0,1.57,-.25,.28,.09,.13,'#ffd21a');P.box(0,1.57,-.11,.2,.045,.008,'#111111');for(const x of[-.892,.892])for(let i=0;i<9;i++)P.box(x,.74,-.9+i*.16,.005,.04,.04,i%2?'#111111':'#f4f4f4')}
+ return P.a}
 function vapur(){const P=Parca();P.box(0,1,0,4,1.3,13,'#f2f0ea');P.box(0,.1,0,4.15,.35,13.3,'#7a241e');P.lathe(0,13,[[4,-.2],[4,2.3],[0,2.3]],'#f2f0ea',16);P.lathe(0,-13,[[4,-.2],[4,2.3],[0,2.3]],'#f2f0ea',16);P.box(0,3.3,-1,3.4,1,10,'#f2f0ea');P.box(0,5,-2,2.6,.75,6,'#f2f0ea');
  for(let z=-9;z<=7;z+=1.6)for(const x of[-3.42,3.42])P.box(x,3.35,z,.03,.5,.55,'#24333f');for(let z=-10;z<=10;z+=1.5)for(const x of[-4.02,4.02])P.box(x,1.3,z,.03,.4,.5,'#24333f');
  P.lathe(0,-2,[[1.1,5.7],[.95,8.4],[0,8.4]],'#f0b323',14);P.lathe(0,-2,[[1.02,7.6],[.99,8.45]],'#15161a',14);P.box(0,8.2,6,.07,3,.07,'#555555');P.box(.8,10.6,6,.75,.5,.03,'#e30a17');return P.a}
