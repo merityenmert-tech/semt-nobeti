@@ -27,7 +27,7 @@ kagithane|Kağıthane|41.0810|28.9730
 kartal|Kartal|40.8862|29.1865
 kucukcekmece|Küçükçekmece|40.9800|28.7690
 maltepe|Maltepe|40.9188|29.1300
-pendik|Pendik|40.8748|29.2312
+pendik|Pendik|40.8735|29.2335
 sancaktepe|Sancaktepe|41.0020|29.2310
 sariyer|Sarıyer|41.1668|29.0560
 silivri|Silivri|41.0712|28.2470
@@ -66,7 +66,7 @@ os.makedirs('www/harita',exist_ok=True); bad=[]; index=[]
 for line in D.split('\n'):
     kod,ad,lat,lon=line.split('|'); lat,lon=float(lat),float(lon); o=None
     # yalnız kıyıya kaydırılan ilçeler yeniden indirilir
-    if os.path.exists('www/harita/%s.js'%kod) and kod not in 'sile kartal pendik silivri buyukcekmece'.split(): index.append([kod,ad]); continue
+    if os.path.exists('www/harita/%s.js'%kod) and kod not in 'pendik'.split(): index.append([kod,ad]); continue
     for k in (1,.75,.55,.4):
         dx,dy=.0045*k,.0032*k; S,W,N,E=lat-dy,lon-dx,lat+dy,lon+dx
         for attempt in range(3):
