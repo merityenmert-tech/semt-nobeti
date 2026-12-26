@@ -53,7 +53,7 @@ static func animasyonlar(kemikler: Skeleton3D) -> AnimationLibrary:
 		s.free()
 	return kutuphane
 
-func kur(no: int, silah_turu: String, silah_mesh: Mesh) -> void:
+func kur(no: int, silah_turu: String, silah_mesh: Mesh, rakip := false) -> void:
 	tur = silah_turu
 	model = load("res://karakter/av%d/model.fbx" % no).instantiate()
 	add_child(model)
@@ -80,6 +80,9 @@ func kur(no: int, silah_turu: String, silah_mesh: Mesh) -> void:
 			m.albedo_color = Color(0.08, 0.085, 0.09)
 			m.metallic = 0.7
 			m.roughness = 0.4
+		# rakipler koyu, kızıl tonlu kıyafetle ayırt edilir
+		if rakip and parca != "head":
+			m.albedo_color *= Color(0.62, 0.42, 0.4)
 		mi.set_surface_override_material(i, m)
 	oynatici = AnimationPlayer.new()
 	model.add_child(oynatici)

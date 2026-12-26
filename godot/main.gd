@@ -7,6 +7,7 @@ const ILCE := [["kadikoy","Kadıköy"],["uskudar","Üsküdar"],["besiktas","Beş
 static var ilce := "kadikoy"
 static var secili_hava := "acik"
 static var secili_kahraman := 0
+static var secili_oto := true
 var deniz: Dictionary
 var hava: Hava
 var ortam: Environment
@@ -33,8 +34,11 @@ var yedek := 120
 var bekle := 0.0
 var doldur := 0.0
 var egik := false
+var kosuyor := false
+var adim_hizi := 0.0
+var gozden := false  # kamera karakterin gözünde
 var durbun := false
-var oto := true
+var oto := secili_oto
 var ates_basili := false
 var hareket := Vector2.ZERO
 var dusmanlar: Array = []
@@ -390,7 +394,7 @@ func basla() -> void:
 		var a := Asker.new()
 		add_child(a)
 		var t: String = ["rifle", "rifle", "rifle", "pistol", "pompa", "lmg"].pick_random()
-		a.kur([1, 2, 4, 5][i % 4], t, silah_mesh[t])
+		a.kur([1, 2, 4, 5][i % 4], t, silah_mesh[t], true)
 		a.position = _bos_yer(h, 35, 170)
 		dusmanlar.append({"n": a, "can": 100.0 if i < 13 else 300.0, "yol": PackedVector2Array(), "t": randf(), "ates": randf_range(0.5, 2.0), "t2": t})
 	bilgi("Helikopterden istediğin yerde ATLA")
@@ -523,7 +527,9 @@ func _process(dt: float) -> void:
 			durum = "bitti"
 			bilgi("VURULDUN")
 	elif durum == "yer":
-		var hiz := 2.0 if (egik or durbun) else ((6.6 if ben.tur != "lmg" else 5.6) if gir.length() > 0.7 else 2.6)
+		# koşma sınırında parmak titrese de yürüyüşle koşu arasında gidip gelmez
+		kosuyor = gir.length() > (0.42 if kosuyor else 0.6)
+		var hiz := 2.0 if (egik or durbun) else ((6.6 if ben.tur != "lmg" else 5.6) if kosuyor else 2.6)
 		if hava.tur == "kar":
 			hiz *= 0.85
 		elif hava.tur == "firtina":
@@ -532,12 +538,15 @@ func _process(dt: float) -> void:
 		if gir.length() > 0.12:
 			_yuru(dx.normalized() * hiz * dt)
 		var gercek := eski.distance_to(poz) / maxf(dt, 0.001)
+		# duvara sürtünürken anlık hız oynasa da adım düzeni bozulmaz
+		adim_hizi = lerpf(adim_hizi, gercek, minf(1.0, dt * 6.0))
+		var kos := kosuyor and not durbun and adim_hizi > (1.2 if ben.durum == "run" else 3.0)
 		if egik:
 			ben.oyna("crouch", 0)
-		elif gercek > 2.8:
-			ben.oyna("run", gercek)
-		elif gercek > 0.2:
-			ben.oyna("walk", gercek)
+		elif kos:
+			ben.oyna("run", maxf(adim_hizi, 3.5))
+		elif adim_hizi > (0.2 if ben.durum in ["walk", "run"] else 0.5):
+			ben.oyna("walk", adim_hizi)
 		else:
 			ben.oyna("idle", 0)
 		_silah(dt)
@@ -584,6 +593,9 @@ func _kamera(dt: float) -> void:
 	var bas := poz + Vector3(0, boy, 0)
 	var uzak := 3.4
 	var yana := 0.7
+	# omuz tarafı duvarsa kamera öbür omza geçer
+	if durum == "yer" and dolu(poz.x + sag.x * 0.8, poz.z + sag.z * 0.8, 0.1):
+		yana = 0.15
 	if durum == "heli":
 		uzak = 14.0
 		yana = 0.0
@@ -594,7 +606,7 @@ func _kamera(dt: float) -> void:
 		bas.y += 2
 	if durbun:
 		uzak = 0.9
-		yana = 0.5
+		yana = minf(yana, 0.5) if yana > 0.2 else yana
 	var hedef := bas + sag * yana - f * uzak
 	if durum == "yer":
 		# kamera duvarın içine girmesin
@@ -604,8 +616,11 @@ func _kamera(dt: float) -> void:
 				hedef = bas.lerp(hedef, (i - 1) / 12.0)
 				break
 		hedef.y = maxf(hedef.y, 0.3)
-		# içerideyken ya da kamera karaktere sıkışınca gözden bakılır: gövdenin içi görünmez
-		if icerde(poz.x, poz.z) or Vector2(hedef.x - bas.x, hedef.z - bas.z).length() < 1.5:
+		# yalnız içerideyken ya da duvar kamerayı karaktere yapıştırınca gözden bakılır
+		# (dürbünde kamera zaten yakın durur; bu yüzden gözden bakışa geçmez)
+		var ara := Vector2(hedef.x - bas.x, hedef.z - bas.z).length()
+		gozden = icerde(poz.x, poz.z) or ara < (0.95 if gozden else 0.7)
+		if gozden:
 			hedef = bas + Vector3(f.x, 0, f.z).normalized() * 0.12 + Vector3(0, 0.05, 0)
 			ben.visible = false
 	kam.position = hedef
@@ -687,7 +702,8 @@ func _silah(dt: float) -> void:
 	var o := kam.position
 	var f := _bakis()
 	var son: Vector3 = o + f * s[4]
-	var t := 3.0
+	# mermi kameranın değil karakterin önünden itibaren duvara takılır
+	var t := maxf(0.3, o.distance_to(poz + Vector3(0, 1.4, 0)) - 0.3)
 	while t < s[4]:
 		var p := o + f * t
 		var k := _k(p.x, p.z)
@@ -883,6 +899,9 @@ func _sinama() -> void:
 	poz.y = 0
 	esya.inis(poz)
 	await _kare("yer", 30)
+	durbun = true
+	await _kare("durbun", 20)
+	durbun = false
 	# ölüm: rakip karşıda, yandan izle
 	var y := yaw
 	for a in 24:

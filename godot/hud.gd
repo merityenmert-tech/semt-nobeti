@@ -25,7 +25,7 @@ func dugmeler() -> Dictionary:
 		d["gorunum"] = Rect2(s.x - 370, s.y - 150, 110, 110)
 	elif oyun.durum == "yer":
 		if oyun.surus.yakin_araba():
-			d["bin"] = Rect2(s.x - 470, s.y - 190, 100, 100)
+			d["bin"] = Rect2(s.x / 2 - 70, 84, 140, 64)
 		d["ates"] = Rect2(s.x - 210, s.y - 250, 150, 150)
 		d["egil"] = Rect2(s.x - 360, s.y - 120, 100, 100)
 		d["doldur"] = Rect2(s.x - 240, s.y - 95, 90, 90)
@@ -35,7 +35,9 @@ func dugmeler() -> Dictionary:
 		d["bomba"] = Rect2(s.x / 2 + 174, s.y - 100, 86, 86)
 		if oyun.esya.yakin:
 			d["al"] = Rect2(s.x / 2 - 130, s.y / 2 + 70, 260, 56)
-	elif oyun.durum == "bitti":
+	if oyun.durum != "menu" and oyun.durum != "bitti":
+		d["menu"] = Rect2(350, 8, 100, 44)
+	if oyun.durum == "bitti":
 		d["tekrar"] = Rect2(s.x / 2 - 320, s.y / 2 + 40, 300, 90)
 		d["sonraki"] = Rect2(s.x / 2 + 20, s.y / 2 + 40, 300, 90)
 	return d
@@ -67,6 +69,10 @@ func _bas(ad: String) -> void:
 		oyun.durbun = not oyun.durbun
 	elif ad == "oto":
 		oyun.oto = not oyun.oto
+		oyun.secili_oto = oyun.oto
+	elif ad == "menu":
+		oyun.secili_kahraman = oyun.kahraman
+		get_tree().call_deferred("reload_current_scene")
 	elif ad == "bin":
 		oyun.surus.bin_in()
 	elif ad == "gorunum":
@@ -96,7 +102,7 @@ func _input(e: InputEvent) -> void:
 				sol_id = e.index
 				sol_merkez = e.position
 				sol_nokta = e.position
-			elif bak_id < 0:
+			elif bak_id < 0 or basili.get(bak_id, "") == "ates":
 				bak_id = e.index
 		else:
 			if basili.get(e.index, "") == "ates":
@@ -186,7 +192,7 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	var s := size
-	var ad := {"basla":"GÖREVE BAŞLA","atla":"ATLA" if oyun.durum == "heli" else "PARAŞÜT","ates":"ATEŞ","egil":"EĞİL","doldur":"DOLDUR","durbun":"DÜRBÜN","oto":"OTO\nNİŞAN","tekrar":"TEKRAR OYNA","sonraki":"SONRAKİ İLÇE","can":"","bomba":"","al":"","bin":"BİN","gorunum":"İÇ\nGÖRÜNÜM"}
+	var ad := {"basla":"GÖREVE BAŞLA","atla":"ATLA" if oyun.durum == "heli" else "PARAŞÜT","ates":"ATEŞ","egil":"EĞİL","doldur":"DOLDUR","durbun":"DÜRBÜN","oto":"OTO\nNİŞAN","tekrar":"TEKRAR OYNA","sonraki":"SONRAKİ İLÇE","can":"","bomba":"","al":"","bin":"BİN","gorunum":"İÇ\nGÖRÜNÜM","menu":"MENÜ"}
 	if oyun.durum == "yer" and oyun.surus.arac:
 		ad["bin"] = "İN"
 	elif oyun.durum == "yer":
@@ -222,7 +228,7 @@ func _draw() -> void:
 					yazi += " ✓"
 			draw_rect(r, Color(0.85, 0.55, 0.1, 0.92) if secili else Color(0.1, 0.13, 0.18, 0.82))
 			_yaz(r.get_center() + Vector2(0, 7), yazi, 19, Color.WHITE, true)
-		elif k == "al":
+		elif k == "al" or r.size.x != r.size.y:
 			draw_rect(r, Color(0.85, 0.55, 0.1, 0.92))
 			_yaz(r.get_center() + Vector2(0, 9), ad[k], 24, Color.WHITE, true)
 		elif k == "basla" or k == "tekrar" or k == "sonraki":
