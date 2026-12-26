@@ -28,10 +28,10 @@ const roads=HARITA.yol.filter(y=>/primary|secondary|tertiary|residential|unclass
 const segD=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)};
 const onRoad=p=>{for(const[x,z]of p)for(const y of roads)for(let i=0;i<y.p.length-1;i++)if(segD(x,z,y.p[i],y.p[i+1])<3.6)return true;return false};
 const blds=[];HARITA.bina.forEach((b,n)=>{const cx=b.p.reduce((a,v)=>a+v[0],0)/b.p.length,cz=b.p.reduce((a,v)=>a+v[1],0)/b.p.length;
- let area=0;b.p.forEach((a,i)=>{const c=b.p[(i+1)%b.p.length];area+=a[0]*c[1]-c[0]*a[1]});if(b.p.filter(v=>water[gi(v[0],v[1])]).length*3>b.p.length||water[gi(cx,cz)])return;if(Math.abs(area)/2<70||ANIT.some(a=>a.local&&Math.hypot(cx-a.x,cz-a.z)<a.r+12))return;
+ let area=0;b.p.forEach((a,i)=>{const c=b.p[(i+1)%b.p.length];area+=a[0]*c[1]-c[0]*a[1]});if(b.p.filter(v=>water[gi(v[0],v[1])]).length*3>b.p.length||water[gi(cx,cz)])return;if(window.GODOT){if(Math.abs(area)/2>=25)blds.push({p:b.p,n,h:Math.min(b.k||2+((n*7919)%3),12)*3.1+.6});return}if(Math.abs(area)/2<70||ANIT.some(a=>a.local&&Math.hypot(cx-a.x,cz-a.z)<a.r+12))return;
  for(const k of[.76,.62]){const p=b.p.map(v=>[cx+(v[0]-cx)*k,cz+(v[1]-cz)*k]);if(!onRoad(p)){blds.push({p,n,h:Math.min(b.k||2+((n*7919)%3),6)*3.1+.6});return}}});
 /* açık haritada binaları eksik ilçeler: boş cadde kenarlarına apartman dizilir */
-if(blds.length<320){const mrk=blds.map(b=>[b.p.reduce((a,v)=>a+v[0],0)/b.p.length,b.p.reduce((a,v)=>a+v[1],0)/b.p.length]);let n=0;
+if(blds.length<(window.GODOT?150:320)){const mrk=blds.map(b=>[b.p.reduce((a,v)=>a+v[0],0)/b.p.length,b.p.reduce((a,v)=>a+v[1],0)/b.p.length]);let n=0;
  for(const y of roads){if(y.t=='pedestrian')continue;for(let i=0;i<y.p.length-1;i++){const a=y.p[i],b=y.p[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<12)continue;const ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l;
   for(let d=7;d<l-5&&blds.length<520;d+=15)for(const yan of[-1,1]){n++;const o=13*yan,cx=a[0]+ux*d-uz*o,cz=a[1]+uz*d+ux*o,w=4.5+(n*37%10)/8,e=3.5+(n*53%10)/10;
    const P_=(i_,j_)=>[cx+ux*w*i_-uz*e*j_,cz+uz*w*i_+ux*e*j_],p=[P_(-1,-1),P_(1,-1),P_(1,1),P_(-1,1)],hepsi=[...p,[cx,cz],P_(0,-1),P_(0,1),P_(-1,0),P_(1,0)];
@@ -67,7 +67,7 @@ const TS=2048,tex2d=document.createElement('canvas');tex2d.width=tex2d.height=TS
  t.lineCap=t.lineJoin='round';
  const wd=y=>({primary:14,secondary:12,tertiary:10,residential:7,unclassified:7,service:4.5,pedestrian:8,living_street:7})[y.t]||3;
  for(const y of HARITA.yol){path(y.p);t.strokeStyle='#bdb6a8';t.lineWidth=(wd(y)+2.4)*sx;t.stroke()}
- for(const y of HARITA.yol){path(y.p);t.strokeStyle=/pedestrian|footway|steps|path/.test(y.t)?'#a2887a':'#454548';t.lineWidth=wd(y)*sx;t.stroke()}
+ for(const y of HARITA.yol){path(y.p);t.strokeStyle=y.t=='busway'?'#553a36':/pedestrian|footway|steps|path/.test(y.t)?'#a2887a':'#454548';t.lineWidth=wd(y)*sx;t.stroke()}
  t.setLineDash([8,10]);t.strokeStyle='#d8d2b8';t.lineWidth=1.5;for(const y of HARITA.yol)if(/primary|secondary|tertiary/.test(y.t)){path(y.p);t.stroke()}t.setLineDash([]);
 }
 
@@ -146,7 +146,7 @@ function world(){const a=[],walls=['#e2d3b5','#c98a6a','#d9b36c','#a9bcc4','#e8e
  q4([-900,0,-900],[900,0,-900],[900,0,900],[-900,0,900],[0,1,0],[1,1,1],22);
  for(const b of blds){const c=walls[(b.n*31)%walls.length],r=roofs[(b.n*17)%roofs.length];
   for(let i=0;i<b.p.length;i++){const s=b.p[i],e=b.p[(i+1)%b.p.length];let nx=e[1]-s[1],nz_=s[0]-e[0];const l=Math.hypot(nx,nz_)||1;nx/=l;nz_/=l;if(inPoly((s[0]+e[0])/2+nx*.2,(s[1]+e[1])/2+nz_*.2,b.p)){nx=-nx;nz_=-nz_}
-   q4([s[0],0,s[1]],[e[0],0,e[1]],[e[0],b.h,e[1]],[s[0],b.h,s[1]],[nx,0,nz_],c,20)}
+   const y0=window.GODOT?3.1:0;q4([s[0],y0,s[1]],[e[0],y0,e[1]],[e[0],b.h,e[1]],[s[0],b.h,s[1]],[nx,0,nz_],c,20)}
   for(const t of earcut(b.p))for(const p of t)vert(a,[p[0],b.h,p[1]],[0,1,0],r,21)}
  /* ağaçlar (parklar) ve sokak lambaları */
  const push=(x,z)=>{for(let i=0;i<V.length;i+=10){a.push(V[i]+x,V[i+1],V[i+2]+z);for(let k=3;k<10;k++)a.push(V[i+k])}};

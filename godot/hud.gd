@@ -20,7 +20,12 @@ func dugmeler() -> Dictionary:
 			d["h_" + hv[i]] = Rect2(40 + i * 171, 262, 163, 40)
 	elif oyun.durum == "heli" or oyun.durum == "atla":
 		d["atla"] = Rect2(s.x - 240, s.y - 240, 180, 180)
+	elif oyun.durum == "yer" and oyun.surus.arac:
+		d["bin"] = Rect2(s.x - 210, s.y - 190, 140, 140)
+		d["gorunum"] = Rect2(s.x - 370, s.y - 150, 110, 110)
 	elif oyun.durum == "yer":
+		if oyun.surus.yakin_araba():
+			d["bin"] = Rect2(s.x - 470, s.y - 190, 100, 100)
 		d["ates"] = Rect2(s.x - 210, s.y - 250, 150, 150)
 		d["egil"] = Rect2(s.x - 360, s.y - 120, 100, 100)
 		d["doldur"] = Rect2(s.x - 240, s.y - 95, 90, 90)
@@ -62,6 +67,10 @@ func _bas(ad: String) -> void:
 		oyun.durbun = not oyun.durbun
 	elif ad == "oto":
 		oyun.oto = not oyun.oto
+	elif ad == "bin":
+		oyun.surus.bin_in()
+	elif ad == "gorunum":
+		oyun.surus.ic_gorunum = not oyun.surus.ic_gorunum
 	elif ad == "can":
 		oyun.iyiles()
 	elif ad == "bomba":
@@ -177,8 +186,10 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	var s := size
-	var ad := {"basla":"GÖREVE BAŞLA","atla":"ATLA" if oyun.durum == "heli" else "PARAŞÜT","ates":"ATEŞ","egil":"EĞİL","doldur":"DOLDUR","durbun":"DÜRBÜN","oto":"OTO\nNİŞAN","tekrar":"TEKRAR OYNA","sonraki":"SONRAKİ İLÇE","can":"","bomba":"","al":""}
-	if oyun.durum == "yer":
+	var ad := {"basla":"GÖREVE BAŞLA","atla":"ATLA" if oyun.durum == "heli" else "PARAŞÜT","ates":"ATEŞ","egil":"EĞİL","doldur":"DOLDUR","durbun":"DÜRBÜN","oto":"OTO\nNİŞAN","tekrar":"TEKRAR OYNA","sonraki":"SONRAKİ İLÇE","can":"","bomba":"","al":"","bin":"BİN","gorunum":"İÇ\nGÖRÜNÜM"}
+	if oyun.durum == "yer" and oyun.surus.arac:
+		ad["bin"] = "İN"
+	elif oyun.durum == "yer":
 		ad["can"] = "CAN\n%d" % oyun.med
 		ad["bomba"] = "BOMBA\n%d" % oyun.bomba
 		if oyun.esya.yakin:
@@ -239,7 +250,13 @@ func _draw() -> void:
 	_yaz(Vector2(24, 72), "Kalan rakip: %d" % oyun.kalan(), 22)
 	if oyun.durum == "heli" or oyun.durum == "atla" or oyun.durum == "parasut":
 		_yaz(Vector2(s.x / 2, 90), "İrtifa %d m" % int(oyun.poz.y), 26, Color.WHITE, true)
-	if oyun.durum == "yer":
+	if oyun.durum == "yer" and oyun.surus.arac:
+		_yaz(Vector2(s.x / 2, s.y - 44), "%d km/s" % int(absf(oyun.surus.hiz) * 3.6), 34, Color.WHITE)
+		var cb := Rect2(s.x / 2 - 150, s.y - 28, 300, 10)
+		draw_rect(cb, Color(0, 0, 0, 0.55))
+		draw_rect(Rect2(cb.position, Vector2(3.0 * clampf(oyun.can, 0, 100), 10)), Color(0.3, 0.85, 0.35))
+		_kucuk_harita()
+	elif oyun.durum == "yer":
 		var m := s / 2
 		var c := Color(1, 0.25, 0.2) if oyun.vurus > 0 else Color.WHITE
 		for v in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:

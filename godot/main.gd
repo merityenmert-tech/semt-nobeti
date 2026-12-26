@@ -44,6 +44,9 @@ var silah_mesh := {}
 var sesler := {}
 var heli: Node3D
 var esya: Esya
+var surus: Surus
+var ic := PackedByteArray()
+var odalar: Array[Vector3] = []
 var zirh := 0.0
 var med := 1
 var bomba := 2
@@ -95,8 +98,13 @@ func _ready() -> void:
 	kam = Camera3D.new()
 	kam.fov = 62
 	kam.far = 1400
+	kam.near = 0.08
 	add_child(kam)
+	surus = Surus.new()
+	surus.oyun = self
+	add_child(surus)
 	_trafik_kur()
+	surus.kur()
 	var katman := CanvasLayer.new()
 	add_child(katman)
 	hud = load("res://hud.gd").new()
@@ -197,6 +205,9 @@ func _sehir() -> void:
 	for m in Veri.mesh(ilce + "/uzak", d, 600.0).values():
 		_ekle(m, false)
 	deniz = Sahil.kur(self)
+	var b := Bina.kur(self, d)
+	ic = b.ic
+	odalar = b.odalar
 
 # ---------- ızgara ----------
 func _k(x: float, z: float) -> int:
@@ -213,6 +224,10 @@ func dolu(x: float, z: float, r := 0.4) -> bool:
 			return true
 	return false
 
+func icerde(x: float, z: float) -> bool:
+	var k := _k(x, z)
+	return k >= 0 and ic.size() > k and ic[k] == 1
+
 func _gorur(a: Vector3, b: Vector3) -> bool:
 	var n := int(ceil(Vector2(b.x - a.x, b.z - a.z).length()))
 	for i in range(1, n):
@@ -227,7 +242,7 @@ func _bos_yer(merkez: Vector3, r0: float, r1: float) -> Vector3:
 		var r := randf_range(r0, r1 + t * 0.05)
 		var x := merkez.x + cos(a) * r
 		var z := merkez.z + sin(a) * r
-		if not dolu(x, z, 1.2) and yol_ag.get_point_path(_h(x, z), _h(0, 0), true).size() > 0 if yol_ag else not dolu(x, z, 1.2):
+		if not icerde(x, z) and not dolu(x, z, 1.2) and yol_ag.get_point_path(_h(x, z), _h(0, 0), true).size() > 0 if yol_ag else not dolu(x, z, 1.2) and not icerde(x, z):
 			return Vector3(x, 0, z)
 	return Vector3.ZERO
 
@@ -267,6 +282,7 @@ func _trafik_kur() -> void:
 		var m := _ekle(govde[i % 5], true, 180.0)
 		m.position = Vector3(p[0], 0, p[1])
 		m.rotation.y = p[2]
+		surus.arabalar.append({"n": m, "trafik": null})
 		i += 1
 	for yol in H.yol:
 		for s in range(yol.size() - 1):
@@ -286,6 +302,7 @@ func _trafik_kur() -> void:
 		var m := _ekle(govde[n % 5], true, 220.0)
 		var c := {"a": e[0], "b": e[1], "s": randf() * e[0].distance_to(e[1]), "hiz": randf_range(6, 10), "v": 6.0, "n": m, "yaw": 0.0}
 		araclar.append(c)
+		surus.arabalar.append({"n": m, "trafik": c})
 		_arac_yerlestir(c, 1.0)
 	var vm := Veri.tek("vapur", mat)
 	var im := Veri.tek("iz", mat)
@@ -357,6 +374,11 @@ func basla() -> void:
 	esya.oyun = self
 	add_child(esya)
 	esya.kur()
+	# bina içlerinde de malzeme bulunsun
+	var od := odalar.duplicate()
+	od.shuffle()
+	for i in mini(30, od.size()):
+		esya.birak(["rifle", "can", "sniper", "zirh", "mermi", "bomba"][i % 6], od[i])
 	_heli_kur()
 	durum = "heli"
 	var h := _bos_yer(Vector3.ZERO, 0, 100)
@@ -477,13 +499,13 @@ func _process(dt: float) -> void:
 		poz.y -= dusus * dt
 		if durum == "atla" and poz.y < 45:
 			_parasut_ac()
-		if poz.y < 25 and dolu(poz.x, poz.z, 0.6):
+		if poz.y < 25 and (dolu(poz.x, poz.z, 0.6) or icerde(poz.x, poz.z)):
 			var h := _bos_yer(Vector3(poz.x, 0, poz.z), 0, 15)
 			poz.x = move_toward(poz.x, h.x, dt * 10)
 			poz.z = move_toward(poz.z, h.z, dt * 10)
 		if poz.y <= 0:
 			poz.y = 0
-			if dolu(poz.x, poz.z, 0.5):
+			if dolu(poz.x, poz.z, 0.5) or icerde(poz.x, poz.z):
 				poz = _bos_yer(poz, 0, 20)
 			durum = "yer"
 			esya.inis(poz)
@@ -493,6 +515,13 @@ func _process(dt: float) -> void:
 			egim = -0.1
 			bilgi("İndin. Bölgeyi temizle!")
 		ben.oyna("idle", 0)
+	elif durum == "yer" and surus.arac:
+		surus.sur(dt, gir)
+		esya.guncelle(dt)
+		_dusman(dt)
+		if can <= 0 and durum == "yer":
+			durum = "bitti"
+			bilgi("VURULDUN")
 	elif durum == "yer":
 		var hiz := 2.0 if (egik or durbun) else ((6.6 if ben.tur != "lmg" else 5.6) if gir.length() > 0.7 else 2.6)
 		if hava.tur == "kar":
@@ -517,6 +546,7 @@ func _process(dt: float) -> void:
 		if can <= 0 and durum == "yer":
 			durum = "bitti"
 			bilgi("VURULDUN")
+	ben.visible = durum != "heli" and surus.arac == null
 	ben.position = poz
 	ben.rotation.y = yaw
 	ben.nisan = clampf(egim + 0.05, -0.6, 0.6)
@@ -524,7 +554,10 @@ func _process(dt: float) -> void:
 		parasut.position = poz
 		parasut.rotation.y = yaw
 	if not sabit_kamera:
-		_kamera(dt)
+		if surus.arac:
+			surus.kamera(dt)
+		else:
+			_kamera(dt)
 
 ## duvara çarpınca takılmaz: eksen boyunca, olmazsa köşeden süzülerek geçer
 func _yuru(d: Vector3) -> void:
@@ -571,6 +604,10 @@ func _kamera(dt: float) -> void:
 				hedef = bas.lerp(hedef, (i - 1) / 12.0)
 				break
 		hedef.y = maxf(hedef.y, 0.3)
+		# içerideyken ya da kamera karaktere sıkışınca gözden bakılır: gövdenin içi görünmez
+		if icerde(poz.x, poz.z) or Vector2(hedef.x - bas.x, hedef.z - bas.z).length() < 1.5:
+			hedef = bas + Vector3(f.x, 0, f.z).normalized() * 0.12 + Vector3(0, 0.05, 0)
+			ben.visible = false
 	kam.position = hedef
 	kam.look_at(hedef + f)
 	kam.fov = lerpf(kam.fov, 24.0 if durbun else 62.0, minf(1.0, dt * 10))
@@ -710,6 +747,13 @@ func _olum(d: Dictionary, yon: Vector3, vurulan_y: float) -> void:
 	a.iskelet.process_mode = Node.PROCESS_MODE_INHERIT
 	a.sars = 0.0
 	a.oldur(yon, vurulan_y)
+	# ceset ve düşen silahı birkaç saniye sonra kaldırılır
+	var silahi: Node = a.silah.get_parent()
+	get_tree().create_timer(4.0).timeout.connect(func():
+		if is_instance_valid(a):
+			a.queue_free()
+		if silahi != a and is_instance_valid(silahi):
+			silahi.queue_free())
 	if dusmanlar.all(func(x): return x.can <= 0):
 		durum = "bitti"
 		_kaydet()
@@ -862,6 +906,38 @@ func _sinama() -> void:
 	await _kare("olum1", 14)
 	await _kare("olum2", 26)
 	await _kare("olum3", 150)
+	await _kare("ceset_yok", 150)
+	sabit_kamera = false
+	var ar = surus.arabalar[0]
+	for x in surus.arabalar:
+		if not x.trafik and (ar.trafik or x.n.position.distance_to(poz) < ar.n.position.distance_to(poz)):
+			ar = x
+	poz = ar.n.position + Vector3(2.0, 0, 0)
+	yaw = ar.n.rotation.y
+	await _kare("araba_yani", 6)
+	surus.bin_in()
+	var bas_yer: Vector3 = surus.arac.n.position
+	hareket = Vector2(0, -0.8)
+	await _kare("surus", 90)
+	print("park cakisma=", surus._carpar(surus.arac.n.position, Vector3(sin(surus.arac.n.rotation.y), 0, cos(surus.arac.n.rotation.y))), " hiz=", surus.hiz, " can=", can, " durum=", durum)
+	print("surus yol=", surus.arac.n.position.distance_to(bas_yer))
+	hareket = Vector2.ZERO
+	surus.ic_gorunum = true
+	await _kare("ic_arac", 6)
+	surus.bin_in()
+	print("indi=", surus.arac == null, " dolu=", dolu(poz.x, poz.z, 0.28))
+	var en_oda := odalar[0]
+	for o in odalar:
+		if o.distance_to(poz) < en_oda.distance_to(poz):
+			en_oda = o
+	poz = en_oda
+	egim = -0.15
+	for a in 8:
+		yaw = a * TAU / 8
+		if not dolu(poz.x + sin(yaw) * 2.0, poz.z + cos(yaw) * 2.0, 0.2):
+			break
+	await _kare("bina_ici", 6)
+	print("oda=", odalar.size(), " icerde=", icerde(poz.x, poz.z))
 	# sahil: suya yakın bir yerden denize bak
 	var en := 1e9
 	var yer := poz

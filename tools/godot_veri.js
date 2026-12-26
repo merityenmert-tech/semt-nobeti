@@ -2,7 +2,7 @@
 const pw=require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'),fs=require('fs'),path=require('path');
 const kok=path.resolve(__dirname,'..'),out=kok+'/godot/veri/',kodlar=process.argv.slice(2);if(!kodlar.length)kodlar.push('kadikoy','adalar','uskudar','besiktas','sariyer','beykoz','eyupsultan','kartal','pendik','tuzla','silivri','buyukcekmece','sile');
 (async()=>{const b=await pw.chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});for(const kod of kodlar){const p=await b.newPage();
-await p.addInitScript(k=>{window.requestAnimationFrame=()=>0;localStorage.setItem('ilce',k)},kod);await p.goto('file://'+kok+'/www/index.html',{timeout:0});await p.waitForTimeout(2000);
+await p.addInitScript(k=>{window.GODOT=true;window.requestAnimationFrame=()=>0;localStorage.setItem('ilce',k)},kod);await p.goto('file://'+kok+'/www/index.html',{timeout:0});await p.waitForTimeout(2000);
 const r=await p.evaluate(()=>{const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)};
  const f=a=>b64(new Uint8Array(new Float32Array(a).buffer));const meshes={};
  const detay=[...parcalar.values()].flatMap(c=>c.P.a);parcalar.clear();
@@ -14,7 +14,10 @@ const r=await p.evaluate(()=>{const b64=u8=>{let s='';for(let i=0;i<u8.length;i+
  for(const k of Object.keys(GUNS))meshes['silah_'+k]=f((V=[],N=10,SM=1,LEG=0,weapon(k,[0,0,-.15],[0,0,1]),V));
  const yol=roads.filter(y=>y.t!='pedestrian').map(y=>y.p);
  const park=HAYAT.park.map(c=>[c.x,c.z,c.yaw,0]);
- return{meshes,veri:{ad:ILCE,hw:HW,hh:HH,gw:GW,gh:GH,w:HARITA.w,h:HARITA.h,yol,park,hat:HAYAT.hat.map(h=>[h.x,h.z,h.fx,h.fz,h.l])},
+ /* binaların içi Godot'da kurulur: katılık ızgarasından çıkar, ayak izlerini ver */
+ for(const b of blds){const xs=b.p.map(a=>a[0]),zs=b.p.map(a=>a[1]);for(let x=Math.min(...xs);x<=Math.max(...xs)+1;x+=.5)for(let z=Math.min(...zs);z<=Math.max(...zs)+.5;z+=.5)if(inPoly(x,z,b.p)){const k=gi(x,z);if(k>=0)solid[k]=water[k]}}
+ const bina=blds.map(b=>[+b.h.toFixed(1),(b.n*31)%9,...b.p.flat().map(v=>+v.toFixed(2))]),otobus=HARITA.yol.filter(y=>y.t=='busway').map(y=>y.p);
+ return{meshes,veri:{bina,otobus,ad:ILCE,hw:HW,hh:HH,gw:GW,gh:GH,w:HARITA.w,h:HARITA.h,yol,park,hat:HAYAT.hat.map(h=>[h.x,h.z,h.fx,h.fz,h.l])},
   solid:b64(solid),su:b64(water),zemin:tex2d.toDataURL('image/jpeg',.92),tabela:tabelaDokusu().toDataURL('image/png')}});
 /* köşe başına 13 bayt: konum i16x3 (ölçek 2 veya 5 cm), normal i8x3, renk+malzeme u8x4; gzip */
 const zlib=require('zlib'),ortak=/^(arac|silah|vapur|iz)/,d=out+kod+'/';fs.mkdirSync(d,{recursive:true});

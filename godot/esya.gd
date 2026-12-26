@@ -1,7 +1,7 @@
 # Yerdeki silahlar ve malzemeler, yardım paketi, bomba, daralan alan, savaş uçakları
 class_name Esya
 extends Node3D
-const RENK := {"silah":Color(1.0,0.72,0.15),"can":Color(0.2,0.9,0.4),"mermi":Color(0.9,0.8,0.4),"zirh":Color(0.3,0.65,1.0),"bomba":Color(0.95,0.35,0.2)}
+const RENK := {"silah":Color(1.0,0.72,0.15),"can":Color(0.2,0.9,0.4),"mermi":Color(0.9,0.8,0.4),"zirh":Color(0.3,0.65,1.0),"bomba":Color(0.92,0.92,0.95)}
 var oyun
 var liste: Array = []
 var yakin = null          # "AL" düğmesiyle alınabilecek silah
@@ -189,8 +189,10 @@ func _patla(p: Vector3) -> void:
 	tw.chain().tween_callback(k.queue_free)
 	oyun._ses("shotgun", p, 8.0)
 	for d in oyun.dusmanlar:
+		if d.can <= 0:
+			continue
 		var u: float = d.n.position.distance_to(p)
-		if d.can > 0 and u < 8.0:
+		if u < 8.0:
 			d.can -= 170.0 * (1.0 - u / 9.0)
 			if d.can <= 0:
 				oyun._olum(d, (d.n.position - p).normalized(), 1.0)
