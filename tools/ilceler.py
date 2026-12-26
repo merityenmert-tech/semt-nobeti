@@ -1,7 +1,7 @@
 # 39 ilçenin merkezinden gerçek harita kesiti indirir: www/harita/<kod>.js  (© OpenStreetMap katkıcıları, ODbL)
 import json, math, os, sys, time, urllib.request, urllib.error, xml.etree.ElementTree as ET
 D="""adalar|Adalar|40.8743|29.1290
-arnavutkoy|Arnavutköy|41.1850|28.7400
+arnavutkoy|Arnavutköy|41.1862|28.7395
 atasehir|Ataşehir|40.9835|29.1275
 avcilar|Avcılar|40.9797|28.7216
 bagcilar|Bağcılar|41.0390|28.8567
@@ -29,7 +29,7 @@ kucukcekmece|Küçükçekmece|40.9930|28.7750
 maltepe|Maltepe|40.9240|29.1310
 pendik|Pendik|40.8775|29.2330
 sancaktepe|Sancaktepe|41.0020|29.2310
-sariyer|Sarıyer|41.1670|29.0560
+sariyer|Sarıyer|41.1672|29.0512
 silivri|Silivri|41.0735|28.2465
 sultanbeyli|Sultanbeyli|40.9650|29.2670
 sultangazi|Sultangazi|41.1060|28.8680
