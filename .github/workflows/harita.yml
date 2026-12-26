@@ -2,7 +2,7 @@ name: Harita verisi
 on:
   workflow_dispatch:
   push:
-    paths: [.github/workflows/harita.yml]
+    paths: [.github/workflows/harita.yml, tools/ilceler.py]
 permissions:
   contents: write
 jobs:
@@ -10,13 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: OpenStreetMap'ten Kadıköy
-        run: |
-          mkdir -p data
-          curl -f --retry 3 --max-time 180 -A "semt-nobeti-oyun/1.0 (github.com/${{ github.repository }})" "https://api.openstreetmap.org/api/0.6/map?bbox=29.0205,40.9868,29.0295,40.9932" -o /tmp/k.osm
-          python3 tools/harita.py /tmp/k.osm data/kadikoy.json
+      - name: 39 ilçenin haritası (OpenStreetMap)
+        run: python3 tools/ilceler.py
       - name: Kaydet
+        if: always()
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git add data && git commit -m "Kadıköy harita verisi (© OpenStreetMap katkıcıları)" && git push
+          git add www/harita && git commit -m "İlçe haritaları (© OpenStreetMap katkıcıları)" && git push
