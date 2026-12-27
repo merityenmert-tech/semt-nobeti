@@ -12,10 +12,10 @@ def alcak(x, f):  # tek kutuplu alçak geçiren süzgeç
 def gurultu(sn): return r.uniform(-1, 1, int(sn * H))
 def t(sn): return np.arange(int(sn * H)) / H
 
-def yaz(ad, x, tepe=0.9):
+def yaz(ad, x, tepe=0.9, hiz=None):
     x = x / (np.abs(x).max() + 1e-9) * tepe
     with wave.open(os.path.join(os.path.dirname(__file__), "..", "godot", "ses", ad + ".wav"), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(H)
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(hiz or H)
         w.writeframes((x * 32767).astype("<i2").tobytes())
 
 os.makedirs(os.path.join(os.path.dirname(__file__), "..", "godot", "ses"), exist_ok=True)
@@ -52,4 +52,27 @@ g = alcak(gurultu(s), 500) * (1 + np.sin(2 * np.pi * f * z)) * 2.5
 x = np.tanh(x * 0.6 + g)
 n = 400; k = np.linspace(0, 1, n); x[-n:] = x[-n:] * (1 - k) + x[:n][::-1] * k
 yaz("motor", x, 0.6)
+# silah sesleri: 44,1 kHz; keskin çatlama, gövde darbesi ve sokakta yankılanan kuyruk
+H = 44100
+def suz_al(x, f):  # hızlı alçak geçiren (FFT)
+    F = np.fft.rfft(x); w = np.fft.rfftfreq(len(x), 1 / H)
+    return np.fft.irfft(F / np.sqrt(1 + (w / f) ** 4), len(x))
+
+def atis(ad, sn, catlak, govde_f, govde, kuyruk, kuyruk_f, tepe=0.95):
+    z = t(sn); g = gurultu(sn)
+    x = (g - suz_al(g, 1500)) * np.exp(-z * 260) * catlak                 # çatlama
+    x += suz_al(gurultu(sn), 6000) * np.exp(-z * 38) * 1.6                # barut patlaması
+    x += np.sin(2 * np.pi * (govde_f * z - govde_f * 1.6 * z * z)) * np.exp(-z * 22) * govde
+    x += suz_al(gurultu(sn), kuyruk_f) * np.exp(-z * (5.5 / sn)) * np.minimum(z * 40, 1) * kuyruk
+    for gecikme, guc in [(0.085, 0.22), (0.17, 0.13)]:                    # karşı binadan yankı
+        n = int(gecikme * H)
+        x[n:] += suz_al(x, 3000)[:-n] * guc
+    x = np.tanh(x * 1.7)
+    x[-2000:] *= np.linspace(1, 0, 2000)
+    yaz(ad, x, tepe)
+
+atis("rifle", 0.75, 2.6, 130, 1.3, 0.55, 2600)
+atis("sniper", 1.5, 3.0, 85, 1.8, 0.8, 2000)
+atis("pistol", 0.5, 2.4, 190, 0.9, 0.35, 3200, 0.85)
+atis("shotgun", 1.0, 2.0, 70, 2.0, 0.8, 1600)
 print("tamam")

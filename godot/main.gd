@@ -50,6 +50,8 @@ var sesler := {}
 var adim_yolu := 0.0
 var adim_yeri := Vector3.ZERO
 var motor: AudioStreamPlayer
+var kendi_silah := {}  # silah sesi -> hep hazır duran oynatıcı
+var calan := 0         # aynı anda çalan konumlu ses sayısı
 var heli: Node3D
 var esya: Esya
 var surus: Surus
@@ -117,9 +119,7 @@ func _ready() -> void:
 		m.roughness = 0.38
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		silah_mesh[k] = Veri.tek("silah_" + k, m)
-	for k in ["rifle", "sniper", "pistol", "shotgun"]:
-		sesler[k] = load("res://tex/ses_%s.mp3" % k)
-	for k in ["adim0", "adim1", "adim2", "patlama", "sarjor", "al", "motor"]:
+	for k in ["rifle", "sniper", "pistol", "shotgun", "adim0", "adim1", "adim2", "patlama", "sarjor", "al", "motor"]:
 		sesler[k] = load("res://ses/%s.wav" % k)
 	mermi_mat = StandardMaterial3D.new()
 	mermi_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -568,6 +568,7 @@ func _kutu(ust: Node3D, boyut: Vector3, yer: Vector3, renk: Color, mesh: Primiti
 
 func _heli_kur() -> void:
 	heli = Heli.new()
+	heli.scale = Vector3.ONE * 1.4
 	add_child(heli)
 
 func atla() -> void:
@@ -776,15 +777,20 @@ func _process(dt: float) -> void:
 ## duvara çarpınca takılmaz: eksen boyunca, olmazsa köşeden süzülerek geçer
 func _yuru(d: Vector3) -> void:
 	var eski := poz
-	if not dolu(poz.x + d.x, poz.z, 0.28):
+	# duvara sıkışmışsa uzaklaşan yöne yürüyebilsin
+	var sikisik := kat.takili(poz.x, poz.z, 0.25)
+	var su_an := kat.aciklik(Vector2(poz.x, poz.z)) if sikisik else 0.0
+	var gecer := func(x: float, z: float) -> bool:
+		return not kat.takili(x, z, 0.25) or (sikisik and kat.aciklik(Vector2(x, z)) > su_an + 0.001)
+	if gecer.call(poz.x + d.x, poz.z):
 		poz.x += d.x
-	if not dolu(poz.x, poz.z + d.z, 0.28):
+	if gecer.call(poz.x, poz.z + d.z):
 		poz.z += d.z
 	if eski.distance_to(poz) > d.length() * 0.35:
 		return
 	for a in [0.6, -0.6, 1.15, -1.15, 1.5, -1.5]:
 		var e := d.rotated(Vector3.UP, a)
-		if not dolu(poz.x + e.x * 3.0, poz.z + e.z * 3.0, 0.28):
+		if not kat.takili(poz.x + e.x * 3.0, poz.z + e.z * 3.0, 0.25):
 			poz += e
 			return
 
@@ -816,10 +822,10 @@ func _kamera(dt: float) -> void:
 	var uzak := 3.4
 	var yana := 0.7
 	# omuz tarafı duvarsa kamera öbür omza geçer
-	if durum == "yer" and kat_b < 0 and dolu(poz.x + sag.x * 0.8, poz.z + sag.z * 0.8, 0.1):
+	if durum == "yer" and kat_b < 0 and kat.takili(poz.x + sag.x * 0.8, poz.z + sag.z * 0.8, 0.1):
 		yana = 0.15
 	if durum == "heli":
-		uzak = 14.0
+		uzak = 19.0
 		yana = 0.0
 		bas.y += 2
 	elif durum != "yer":
@@ -837,7 +843,7 @@ func _kamera(dt: float) -> void:
 			var p := bas.lerp(hedef, i / 12.0)
 			var takildi := false
 			if not katta:
-				takildi = kat.engel(p) if poz.y > 1.5 else ((p.y < 3.0 and dolu(p.x, p.z, 0.15)) or kat.engel(p))
+				takildi = kat.engel(p) if poz.y > 1.5 else (p.y < kat.yukseklik(p.x, p.z) + 0.1 or (p.y < 3.0 and kat.takili(p.x, p.z, 0.15)))
 			if takildi:
 				hedef = bas.lerp(hedef, (i - 1) / 12.0)
 				break
@@ -879,10 +885,30 @@ func _adim_ve_motor() -> void:
 		motor.stop()
 
 # ---------- silah ve düşman ----------
+## kendi silahın: konumsuz, süzgeçsiz ve her atışta yeni düğüm açmadan
+func _atis_sesi(ad: String) -> void:
+	if not kendi_silah.has(ad):
+		var k := AudioStreamPlayer.new()
+		k.stream = sesler[ad]
+		k.max_polyphony = 4
+		k.volume_db = -3.0
+		add_child(k)
+		kendi_silah[ad] = k
+	kendi_silah[ad].pitch_scale = randf_range(0.97, 1.03)
+	kendi_silah[ad].play()
+
 func _ses(ad: String, yer: Vector3, db: float) -> void:
+	# çok ses üst üste binince telefon kesik çalar
+	if calan >= 10 and ad != "patlama":
+		return
+	calan += 1
 	var p := AudioStreamPlayer3D.new()
 	p.stream = sesler[ad]
-	p.unit_size = 12
+	p.unit_size = 14
+	# uzaktaki sesi boğan süzgeç kapalı
+	p.attenuation_filter_cutoff_hz = 20500.0
+	p.max_distance = 180.0
+	p.tree_exited.connect(func(): calan -= 1)
 	p.volume_db = db
 	p.pitch_scale = randf_range(0.95, 1.05)
 	add_child(p)
@@ -994,7 +1020,7 @@ func _silah(dt: float) -> void:
 			bilgi("Kafadan!" if kafa else "Rakip etkisiz")
 	var namlu := ben.silah.global_transform * Vector3(0, 0, 0.75)
 	_iz(namlu, son)
-	_ses(SES[ben.tur], namlu, 0.0)
+	_atis_sesi(SES[ben.tur])
 
 # cesedin duvarlardan geçmemesi için yakındaki dolu karelere geçici kutular
 func _engel_kur(yer: Vector3) -> void:
@@ -1072,6 +1098,17 @@ func _odul(para: int, xp: int) -> void:
 	kazanc[1] += int(xp * k)
 	Profil.kazan(int(para * k), int(xp * k))
 
+func _en_yakin_rakip(d: Dictionary) -> Dictionary:
+	var en := 1e9 if kalan() <= 8 else 80.0 * 80.0
+	var sec := {}
+	for o in dusmanlar:
+		if o != d and o.can > 0:
+			var u: float = d.n.position.distance_squared_to(o.n.position)
+			if u < en:
+				en = u
+				sec = o
+	return sec
+
 ## herkes herkese karşı: rakipler birbirini de arar ve vurur
 func _karar(d: Dictionary, avci: int) -> void:
 	var a: Asker = d.n
@@ -1144,7 +1181,10 @@ func _dusman(dt: float) -> void:
 				if a.position.distance_to(d.merak) < 8.0:
 					d.merak = null
 			else:
-				if a.position.distance_to(d.gez) < 3.0 or d.yol.is_empty():
+				var av := _en_yakin_rakip(d) if randf() < (0.35 if kalan() > 8 else 0.9) else {}
+				if not av.is_empty():
+					d.gez = av.n.position
+				elif a.position.distance_to(d.gez) < 3.0 or d.yol.is_empty():
 					var m: Vector3 = esya.merkez
 					var disari: bool = Vector2(a.position.x - m.x, a.position.z - m.z).length() > esya.yari_cap * 0.85
 					d.gez = _bos_yer(a.position.move_toward(m, 25.0) if disari else a.position, 4, 22)
@@ -1189,7 +1229,7 @@ func _rakip_atesi(d: Dictionary, yer: Vector3, u: float) -> void:
 	var bana: bool = d.hedef is String
 	if a.position.distance_to(poz) < 120.0:
 		_ses(SES[d.t2], a.position + Vector3(0, 1.4, 0), -3.0)
-	var sans := clampf((0.6 - u * 0.009) * zorluk - (0.15 if egik else 0.0), 0.05, 0.75) if bana else 0.22
+	var sans := clampf((0.6 - u * 0.009) * zorluk - (0.15 if egik else 0.0), 0.05, 0.75) if bana else 0.28
 	var tutar := randf() < sans
 	var agiz := a.position + Vector3(0, 1.3, 0)
 	var sapma := Vector3.ZERO if tutar else Vector3(randf_range(-1.5, 1.5), randf_range(-0.3, 0.6), randf_range(-1.5, 1.5))
@@ -1201,7 +1241,7 @@ func _rakip_atesi(d: Dictionary, yer: Vector3, u: float) -> void:
 		yarala(8.0 * zorluk * (1.7 if d.t2 in ["pompa", "lmg"] and u < 15 else 1.0), randf() < 0.07 * zorluk)
 	elif esya.sure > 20.0:
 		var o: Dictionary = d.hedef
-		o.can -= 14.0
+		o.can -= 15.0
 		o.n.sars = 0.6
 		if o.can <= 0:
 			d.hedef = null

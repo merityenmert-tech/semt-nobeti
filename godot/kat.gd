@@ -13,6 +13,8 @@ var poligon: Array[PackedVector2Array] = []
 var boy := PackedFloat32Array()     # her binanın çatı yüksekliği
 var renk: Array[Color] = []
 var kapi: Array = []                # [kenar, genişlik]
+var yakin := {}                     # 8 m'lik kare -> yakınındaki binalar
+var bina_karesi := PackedByteArray() # ızgarada yalnız bina yüzünden kapalı kareler
 var hangi := PackedInt32Array()     # ızgara karesi -> bina (-1 boş)
 var kurulu := {}                    # bina -> {"dugum", "m", "paylasik"}
 var gosterilen := -1
@@ -45,6 +47,38 @@ func kur(kapilar: Array) -> void:
 					hangi[k] = no
 				z += 1.0
 			x += 1.0
+	# ızgara binaları kare kare kaba işaretler (ara sokaklar kapanır); yaya için
+	# bu kareler yok sayılıp gerçek duvar çizgisine bakılır
+	bina_karesi.resize(oyun.gw * oyun.gh)
+	bina_karesi.fill(0)
+	for i in poligon.size():
+		var p := poligon[i]
+		var mn := p[0]
+		var mx := p[0]
+		for q in p:
+			mn = mn.min(q)
+			mx = mx.max(q)
+		var x := mn.x
+		while x <= mx.x + 1.0:
+			var z := mn.y
+			while z <= mx.y + 0.5:
+				if Geometry2D.is_point_in_polygon(Vector2(x, z), p):
+					_isaretle(x, z)
+				z += 0.5
+			x += 0.5
+		for j in p.size():
+			var s := p[j]
+			var e := p[(j + 1) % p.size()]
+			var n := int(s.distance_to(e) / 0.2) + 1
+			for t in n + 1:
+				var w := s.lerp(e, float(t) / n)
+				_isaretle(w.x, w.y)
+		for cx in range(floori((mn.x - 0.5) / 8.0), floori((mx.x + 0.5) / 8.0) + 1):
+			for cz in range(floori((mn.y - 0.5) / 8.0), floori((mx.y + 0.5) / 8.0) + 1):
+				var h := Vector2i(cx, cz)
+				if not yakin.has(h):
+					yakin[h] = []
+				yakin[h].append(i)
 	for i in poligon.size():
 		var kp: Array = kapilar[i] if i < kapilar.size() else [-1, 0.0]
 		if kp[0] < 0:
@@ -57,6 +91,29 @@ func kur(kapilar: Array) -> void:
 					en = l
 					kp = [j, minf(1.8, l - 0.3)]
 		kapi.append(kp)
+
+func _isaretle(x: float, z: float) -> void:
+	var k: int = oyun._k(x, z)
+	if k >= 0:
+		bina_karesi[k] = 1
+
+## en yakın duvara uzaklık (binanın içindeyse eksi)
+func aciklik(w: Vector2) -> float:
+	var en := 99.0
+	for b in yakin.get(Vector2i(floori(w.x / 8.0), floori(w.y / 8.0)), []):
+		var d := _kenar_uzakligi(b, w)
+		if Geometry2D.is_point_in_polygon(w, poligon[b]):
+			d = -d
+		en = minf(en, d)
+	return en
+
+## yaya buraya basabilir mi: ağaç, deniz gibi engeller ızgaradan, binalar gerçek duvardan
+func takili(x: float, z: float, r: float) -> bool:
+	for o in [Vector2.ZERO, Vector2(r, 0), Vector2(-r, 0), Vector2(0, r), Vector2(0, -r)]:
+		var k: int = oyun._k(x + o.x, z + o.y)
+		if k < 0 or (oyun.solid[k] and (not bina_karesi[k] or oyun.su[k])):
+			return true
+	return aciklik(Vector2(x, z)) < r
 
 func bina(x: float, z: float) -> int:
 	var k: int = oyun._k(x, z)
