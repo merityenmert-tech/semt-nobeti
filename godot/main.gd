@@ -47,6 +47,9 @@ var araclar: Array = []
 var vapurlar: Array = []
 var silah_mesh := {}
 var sesler := {}
+var adim_yolu := 0.0
+var adim_yeri := Vector3.ZERO
+var motor: AudioStreamPlayer
 var heli: Node3D
 var esya: Esya
 var surus: Surus
@@ -116,6 +119,8 @@ func _ready() -> void:
 		silah_mesh[k] = Veri.tek("silah_" + k, m)
 	for k in ["rifle", "sniper", "pistol", "shotgun"]:
 		sesler[k] = load("res://tex/ses_%s.mp3" % k)
+	for k in ["adim0", "adim1", "adim2", "patlama", "sarjor", "al", "motor"]:
+		sesler[k] = load("res://ses/%s.wav" % k)
 	mermi_mat = StandardMaterial3D.new()
 	mermi_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mermi_mat.albedo_color = Color(1.0, 0.8, 0.35)
@@ -758,6 +763,7 @@ func _process(dt: float) -> void:
 		ben.rotation.y = yaw
 		ben.nisan = clampf(egim + 0.05, -0.6, 0.6)
 	kat.goster(kat_b if durum == "yer" and surus.arac == null else -1)
+	_adim_ve_motor()
 	if parasut:
 		parasut.position = poz
 		parasut.rotation.y = yaw
@@ -846,6 +852,31 @@ func _kamera(dt: float) -> void:
 	kam.position = hedef
 	kam.look_at(hedef + f)
 	kam.fov = lerpf(kam.fov, 24.0 if durbun else 62.0, minf(1.0, dt * 10))
+
+## yürüdükçe adım sesi, sürerken hıza göre motor sesi
+func _adim_ve_motor() -> void:
+	var yurunen := Vector2(poz.x - adim_yeri.x, poz.z - adim_yeri.z).length()
+	adim_yeri = poz
+	if durum == "yer" and surus.arac == null and yurunen < 1.0:
+		adim_yolu += yurunen
+		if adim_yolu > 1.5:
+			adim_yolu = 0.0
+			_ses("adim%d" % (randi() % 3), poz, -16.0 if egik else -7.0)
+	var suruyor: bool = durum == "yer" and surus.arac != null
+	if suruyor:
+		if motor == null:
+			motor = AudioStreamPlayer.new()
+			var s: AudioStreamWAV = sesler.motor
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			s.loop_end = int(s.get_length() * s.mix_rate)
+			motor.stream = s
+			motor.volume_db = -11.0
+			add_child(motor)
+		motor.pitch_scale = 0.75 + clampf(absf(surus.hiz) / Arac.TIP[surus.arac.tip].hiz, 0.0, 1.0) * 1.5
+		if not motor.playing:
+			motor.play()
+	elif motor and motor.playing:
+		motor.stop()
 
 # ---------- silah ve düşman ----------
 func _ses(ad: String, yer: Vector3, db: float) -> void:
@@ -1002,6 +1033,7 @@ func _savur() -> void:
 func yeniden_doldur() -> void:
 	if ben and ben.tur != "haydar" and doldur <= 0 and yedek > 0 and mermi < SILAH[ben.tur][3]:
 		doldur = SILAH[ben.tur][5] * (0.75 if Profil.yukle().eldiven == "var" else 1.0)
+		_ses("sarjor", poz + Vector3(0, 1.2, 0), -4.0)
 
 func _olum(d: Dictionary, yon: Vector3, vurulan_y: float, benim := true) -> void:
 	d.can = minf(d.can, 0.0)
@@ -1146,6 +1178,11 @@ func _dusman(dt: float) -> void:
 					a.nisan = 0.0
 				yurur = true
 		a.oyna("walk" if yurur else "idle", 1.5)
+		if yurur and u < 22.0:
+			d.adim = d.get("adim", 0.0) - dt
+			if d.adim <= 0:
+				d.adim = 0.62
+				_ses("adim%d" % (randi() % 3), a.position, -9.0)
 
 func _rakip_atesi(d: Dictionary, yer: Vector3, u: float) -> void:
 	var a: Asker = d.n

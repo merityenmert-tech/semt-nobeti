@@ -225,7 +225,7 @@ func _patla(p: Vector3) -> void:
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.4)
 	tw.tween_property(l, "light_energy", 0.0, 0.4)
 	tw.chain().tween_callback(k.queue_free)
-	oyun._ses("shotgun", p, 8.0)
+	oyun._ses("patlama", p, 9.0)
 	for d in oyun.dusmanlar:
 		if d.can <= 0:
 			continue
@@ -284,7 +284,8 @@ func al(e: Dictionary) -> void:
 	liste.erase(e)
 	e.n.queue_free()
 	yakin = null
-	tak(t, yer)
+	if tak(t, yer):
+		oyun._ses("al", oyun.poz + Vector3(0, 1.0, 0), -3.0)
 
 ## rakibin çantasından i. eşya (-1: işe yarayanların hepsi)
 func ganimet_al(i: int) -> void:
@@ -294,6 +295,7 @@ func ganimet_al(i: int) -> void:
 	var yer: Vector3 = e.n.position
 	if i >= 0:
 		if i < e.icerik.size() and tak(e.icerik[i], yer):
+			oyun._ses("al", oyun.poz + Vector3(0, 1.0, 0), -3.0)
 			e.icerik.remove_at(i)
 	else:
 		for t in e.icerik.duplicate():
