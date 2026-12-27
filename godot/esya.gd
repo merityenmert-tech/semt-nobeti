@@ -312,7 +312,8 @@ func guncelle(dt: float) -> void:
 	yari_cap = maxf(45.0, 300.0 - maxf(0.0, sure - 45.0) * 1.0)
 	halka.scale = Vector3(yari_cap, 40, yari_cap)
 	var poz: Vector3 = oyun.poz
-	if Vector2(poz.x - merkez.x, poz.z - merkez.z).length() > yari_cap:
+	oyun.alan_disi = Vector2(poz.x - merkez.x, poz.z - merkez.z).length() > yari_cap
+	if oyun.alan_disi:
 		oyun.can -= 3.0 * dt
 		oyun.hasar = maxf(oyun.hasar, 0.08)
 	yakin = null
@@ -360,7 +361,7 @@ func guncelle(dt: float) -> void:
 		var n: Node3D = b.n
 		var p: Vector3 = n.position + b.v * dt
 		var k: int = oyun._k(p.x, p.z)
-		if k >= 0 and oyun.kat.engel(p, oyun.ust_bina()):
+		if k >= 0 and oyun.kat.engel(p, oyun.kat_b):
 			b.v.x *= -0.35
 			b.v.z *= -0.35
 		else:

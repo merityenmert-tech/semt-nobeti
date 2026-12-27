@@ -28,7 +28,7 @@ static func yukle() -> Dictionary:
 	if not v.is_empty():
 		return v
 	v = {"para": 300, "xp": 0, "alinan": [], "kiyafet": "askeri", "ayakkabi": "bot", "eldiven": "yok",
-		"ten": 0, "sac": 0, "goz": 0, "boy": 1, "yapi": 1, "yuz": 1, "el": 1, "ayak": 1}
+		"ten": 0, "sac": 0, "goz": 0, "boy": 1, "yapi": 1, "yuz": 1, "el": 1, "ayak": 1, "zorluk": 1}
 	var c := ConfigFile.new()
 	if c.load(DOSYA) == OK:
 		for k in v:

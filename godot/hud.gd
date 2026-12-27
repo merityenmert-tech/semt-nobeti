@@ -26,6 +26,8 @@ func dugmeler() -> Dictionary:
 		for i in oyun.KAHRAMAN.size():
 			d["k%d" % i] = Rect2(40 + (i % 4) * 190, s.y - 250 + (i / 4) * 80, 178, 68)
 		d["basla"] = Rect2(s.x - 330, s.y - 130, 290, 90)
+		for i in 3:
+			d["z%d" % i] = Rect2(210 + i * 171, 310, 163, 42)
 		for i in oyun.ILCE.size():
 			d["i%d" % i] = Rect2(40 + (i % 8) * 150, 120 + (i / 8) * 46, 144, 42)
 		var hv := ["rastgele", "acik", "bulutlu", "yagmur", "kar", "firtina"]
@@ -54,11 +56,6 @@ func dugmeler() -> Dictionary:
 			d["al"] = Rect2(s.x / 2 - 170, s.y / 2 + 70, 340, 56)
 		if oyun.sopa:
 			d["sopa"] = Rect2(s.x - 130, s.y - 460, 90, 90)
-		var yonler: Array = oyun.kat.merdiven(oyun.kat_b, oyun.poz)
-		if 1 in yonler:
-			d["cik"] = Rect2(s.x / 2 - 210, 150, 200, 70)
-		if -1 in yonler:
-			d["asagi"] = Rect2(s.x / 2 + 10, 150, 200, 70)
 		var g = oyun.esya.ganimet
 		if g:
 			for i in mini(g.icerik.size(), 8):
@@ -122,8 +119,9 @@ func _bas(ad: String) -> void:
 		oyun.esya.bomba_at()
 	elif ad == "sopa":
 		oyun.sopa_degistir()
-	elif ad == "cik" or ad == "asagi":
-		oyun.kat.tirman(oyun.kat_b, 1 if ad == "cik" else -1, oyun.poz)
+	elif ad.begins_with("z"):
+		Profil.yukle().zorluk = int(ad.substr(1))
+		Profil.kaydet()
 	elif ad == "gh":
 		oyun.esya.ganimet_al(-1)
 	elif ad.begins_with("g") and ad.length() == 2 and ad[1].is_valid_int():
@@ -355,8 +353,8 @@ func _draw() -> void:
 	ad["magaza"] = "MAĞAZA"
 	ad["karakter"] = "KARAKTER"
 	ad["sopa"] = "SİLAH" if oyun.sopada else "HAYDAR"
-	ad["cik"] = "▲ YUKARI"
-	ad["asagi"] = "▼ AŞAĞI"
+	for i in 3:
+		ad["z%d" % i] = ["Kolay", "Normal", "Zor"][i]
 	ad["gh"] = "HEPSİNİ AL"
 	var gn = oyun.esya.ganimet if oyun.durum == "yer" else null
 	if gn:
@@ -370,6 +368,8 @@ func _draw() -> void:
 		_yaz(Vector2(40, 70), "SEMT NÖBETİ 3D", 52, Color(1, 0.82, 0.25))
 		_yaz(Vector2(40, 108), "İstanbul sahil ilçeleri · hava: %s" % Hava.AD[oyun.hava.tur], 24)
 		_yaz(Vector2(40, s.y - 262), "Askerini seç", 22)
+		_yaz(Vector2(40, 339), "Zorluk:", 24, Color(1, 0.82, 0.25))
+		_yaz(Vector2(730, 339), "Seviyen arttıkça rakipler güçlenir", 18, Color(0.85, 0.85, 0.85))
 		var p := Profil.yukle()
 		_yaz(Vector2(s.x - 610, 72), "%d ₺ · Seviye %d" % [p.para, Profil.seviye()], 22, Color(1, 0.82, 0.25), true)
 	for k in dugmeler():
@@ -392,6 +392,9 @@ func _draw() -> void:
 					yazi += " ✓"
 			draw_rect(r, Color(0.85, 0.55, 0.1, 0.92) if secili else Color(0.1, 0.13, 0.18, 0.82))
 			_yaz(r.get_center() + Vector2(0, 7), yazi, 19, Color.WHITE, true)
+		elif k.begins_with("z") and oyun.durum == "menu":
+			draw_rect(r, Color(0.85, 0.55, 0.1, 0.92) if int(k.substr(1)) == Profil.yukle().zorluk else Color(0.1, 0.13, 0.18, 0.82))
+			_yaz(r.get_center() + Vector2(0, 7), ad[k], 20, Color.WHITE, true)
 		elif k == "al" or r.size.x != r.size.y:
 			draw_rect(r, Color(0.85, 0.55, 0.1, 0.92))
 			_yaz(r.get_center() + Vector2(0, 9), ad[k], 24, Color.WHITE, true)
@@ -446,5 +449,7 @@ func _draw() -> void:
 		_yaz(Vector2(s.x / 2, s.y / 2 - 40 if oyun.durum == "bitti" else 56), oyun.mesaj, 44 if oyun.durum == "bitti" else 26, Color(1, 0.85, 0.3), true)
 		if oyun.durum == "bitti":
 			_yaz(Vector2(s.x / 2, s.y / 2 + 10), "Kazanç: %d ₺ · %d XP · Seviye %d" % [oyun.kazanc[0], oyun.kazanc[1], Profil.seviye()], 26, Color.WHITE, true)
+	if oyun.durum == "yer" and oyun.alan_disi:
+		_yaz(Vector2(s.x / 2, 128), "ALAN DIŞINDASIN! Canın azalıyor, mor çemberin içine gir", 28, Color(1, 0.35, 0.3), true)
 	if oyun.hasar > 0:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.8, 0, 0, oyun.hasar * 0.6))

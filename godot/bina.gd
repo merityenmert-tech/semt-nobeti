@@ -27,8 +27,17 @@ static func kur(oyun, dis: Material) -> Dictionary:
 	ic.resize(oyun.gw * oyun.gh)
 	var odalar: Array[Vector3] = []
 	var kapilar: Array = []
+	var kapi_no: Array = []  # bina sırasıyla [kapı kenarı, genişlik]
 	var parcalar := {}  # hücre -> [dış, sıva, zemin, tavan, ahşap, lamba]
-	var mats := [dis, _mat(Color(0.78, 0.74, 0.66), 0.12), _mat(Color(0.36, 0.27, 0.18)), _mat(Color(0.8, 0.79, 0.75), 0.1), _mat(Color(0.3, 0.18, 0.09)), _mat(Color(1.0, 0.93, 0.75), 2.0)]
+	# iç duvar ve tavan: merdiven boşluğu ve pencereler için kesilebilir
+	var kesilen: Array[ShaderMaterial] = []
+	for r in [[Color(0.78, 0.74, 0.66), 0.12], [Color(0.8, 0.79, 0.75), 0.1]]:
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://ic_duvar.gdshader")
+		sm.set_shader_parameter("renk", r[0])
+		sm.set_shader_parameter("isik", r[1])
+		kesilen.append(sm)
+	var mats := [dis, kesilen[0], _mat(Color(0.36, 0.27, 0.18)), kesilen[1], _mat(Color(0.3, 0.18, 0.09)), _mat(Color(1.0, 0.93, 0.75), 2.0)]
 	var yarim: Vector2 = oyun.yarim
 	for b in oyun.H.bina:
 		var p := PackedVector2Array()
@@ -64,6 +73,7 @@ static func kur(oyun, dis: Material) -> Dictionary:
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				yeni.append(st)
 			parcalar[hucre] = yeni
+		kapi_no.append([kapi, minf(2.4, uzun - 0.5) if kapi >= 0 else 0.0])
 		var st: Array = parcalar[hucre]
 		var alt := Vector3.ZERO
 		var ust := Vector3(0, T, 0)
@@ -168,7 +178,7 @@ static func kur(oyun, dis: Material) -> Dictionary:
 				mesh.surface_set_material(0, mats[i])
 				var mi: MeshInstance3D = oyun._ekle(mesh, i == 0, 0.0 if i == 0 else 90.0)
 				mi.name = "bina%d_%d_%d" % [i, h.x, h.y]
-	return {"ic": ic, "odalar": odalar}
+	return {"ic": ic, "odalar": odalar, "kapi": kapi_no, "kesilen": kesilen}
 
 static func _kutu(st: SurfaceTool, m: Vector3, b: Vector3) -> void:
 	var h := b / 2.0

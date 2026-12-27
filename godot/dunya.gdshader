@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
+#include "res://kes.gdshaderinc"
 uniform sampler2D siva:source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D tugla:source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D kiremit:source_color,filter_linear_mipmap_anisotropic,repeat_enable;
@@ -15,6 +16,7 @@ float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
 float lum(vec3 c){return dot(c,vec3(.33));}
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;wn=normalize((MODEL_MATRIX*vec4(NORMAL,0.)).xyz);}
 void fragment(){
+	if(kesik(wp))discard;
 	int m=int(UV.x+.5);
 	vec3 n=normalize(wn),cam=CAMERA_POSITION_WORLD,v=normalize(cam-wp);
 	if(dot(n,v)<0.)n=-n;

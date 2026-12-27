@@ -60,9 +60,13 @@ var sopa := false      # Haydar var mı
 var sopada := false    # elde Haydar mı
 var asil_silah := "rifle"
 var kat: Kat
+var kapilar: Array = []
+var kesilecek: Array[ShaderMaterial] = []
+var zorluk := 1.0
+var ses_t := 0.0       # oyuncunun son atışının duyulma süresi
+var ses_yeri := Vector3.ZERO
+var alan_disi := false
 var kat_b := -1        # oyuncunun içinde ya da çatısında olduğu bina
-var dusuyor := 0.0     # düşey hız
-var dusus_basi := 0.0
 var kazanc := [0, 0]   # bu görevde kazanılan para ve tecrübe
 var ekran := ""        # menüde: "", "magaza", "karakter"
 var onizleme: Asker
@@ -124,7 +128,8 @@ func _ready() -> void:
 	kat = Kat.new()
 	kat.oyun = self
 	add_child(kat)
-	kat.kur()
+	kat.kesilecek = kesilecek
+	kat.kur(kapilar)
 	surus = Surus.new()
 	surus.oyun = self
 	add_child(surus)
@@ -233,6 +238,9 @@ func _sehir() -> void:
 	var b := Bina.kur(self, d)
 	ic = b.ic
 	odalar = b.odalar
+	kapilar = b.kapi
+	kesilecek = b.kesilen
+	kesilecek.append(d)
 
 # ---------- ızgara ----------
 func _k(x: float, z: float) -> int:
@@ -256,16 +264,14 @@ func icerde(x: float, z: float) -> bool:
 func _gorur(a: Vector3, b: Vector3) -> bool:
 	var u := a + Vector3(0, 1.5, 0)
 	var v := b + Vector3(0, 1.2, 0)
+	# bulunulan binada duvar keser, pencere geçirir
+	if kat_b >= 0 and kat.duvar_keser(kat_b, u, v):
+		return false
 	var n := int(ceil(u.distance_to(v)))
-	var haric := ust_bina()
 	for i in range(1, n):
-		if kat.engel(u.lerp(v, float(i) / n), haric):
+		if kat.engel(u.lerp(v, float(i) / n), kat_b):
 			return false
 	return true
-
-## üst katta ya da çatıdaysa bulunulan bina (mermi ve görüş kendi binasına takılmaz)
-func ust_bina() -> int:
-	return kat_b if poz.y > 1.5 else -1
 
 func _haydar() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -470,6 +476,7 @@ func _trafik(dt: float) -> void:
 func basla() -> void:
 	var k: Array = KAHRAMAN[kahraman]
 	secili_kahraman = kahraman
+	zorluk = zorluk_katsayisi()
 	ben = Asker.new()
 	add_child(ben)
 	ben.kur(k[1], k[2], silah_mesh[k[2]])
@@ -512,8 +519,10 @@ func basla() -> void:
 		a.kur([1, 2, 4, 5][i % 4], t, silah_mesh[t], true)
 		a.position = _bos_yer(h, 30, 190)
 		var komutan := i == RAKIP_SAYISI - 1
-		var sv := [0, 0, 0, 1, 1, 1, 2, 2, 3]
-		var d := {"n": a, "can": 300.0 if komutan else 100.0, "yol": PackedVector2Array(), "t": randf(), "ates": randf_range(0.5, 2.0), "t2": t,
+		# zorlaştıkça rakiplerin teçhizatı iyileşir
+		var sv := [0, 0, 0, 1, 1, 1, 2, 2, 3] if zorluk < 1.15 else ([0, 1, 1, 2, 2, 2, 3, 3] if zorluk < 1.5 else [1, 2, 2, 3, 3, 3])
+		var d := {"n": a, "can": (300.0 if komutan else 100.0) * (0.8 + 0.2 * zorluk), "yol": PackedVector2Array(), "t": randf(), "ates": randf_range(0.8, 2.0), "t2": t,
+			"hedef": null, "gez": a.position, "merak": null,
 			"kask": 3 if komutan else sv.pick_random(), "yelek": 3 if komutan else sv.pick_random(), "canta": 3 if komutan else sv.pick_random(),
 			"kiyafet": ["", "", "", "", "", "sporcu", "sivil", "gece"].pick_random()}
 		a.kusan(d.kask, d.yelek, d.canta)
@@ -691,22 +700,29 @@ func _process(dt: float) -> void:
 		if Profil.yukle().ayakkabi == "spor":
 			hiz *= 1.09
 		var eski := poz
-		if not kat.yol.is_empty():
-			var h: Vector3 = kat.yol[0]
-			poz = kat.ilerle(poz, dt)
-			if Vector2(h.x - eski.x, h.z - eski.z).length() > 0.3:
-				yaw = lerp_angle(yaw, atan2(h.x - eski.x, h.z - eski.z), minf(1.0, dt * 8))
-		elif dusuyor < 0.0:
-			_dus(dt, dx * hiz * 0.6 * dt)
-		elif gir.length() > 0.12:
-			if poz.y > 1.5:
-				_yukarida_yuru(dx.normalized() * hiz * dt)
-			else:
-				_yuru(dx.normalized() * hiz * dt)
-		if poz.y < 1.5:
-			kat_b = kat.bina(poz.x, poz.z) if icerde(poz.x, poz.z) else -1
+		if gir.length() > 0.12:
 			if kat_b >= 0:
-				kat.ac(kat_b)
+				# binada: duvarlar, merdiven basamakları ve çatı korkuluğu
+				var y: Array = kat.yuru(kat_b, poz, dx.normalized() * minf(hiz, 4.2) * dt if poz.y > 0.02 and not kat.catida(kat_b, poz.y) else dx.normalized() * hiz * dt)
+				poz = y[0]
+				kat_b = y[1]
+			else:
+				var d := dx.normalized() * hiz * dt
+				var w := Vector2(poz.x + d.x, poz.z + d.z)
+				var g := kat.kapidan(w) if poz.y < 0.1 else -1
+				if g >= 0:
+					poz.x = w.x
+					poz.z = w.y
+					if Geometry2D.is_point_in_polygon(w, kat.poligon[g]):
+						kat_b = g
+						kat.ac(g)
+				else:
+					_yuru(d)
+		if kat_b < 0 and poz.y < 0.1:
+			var b := kat.bina(poz.x, poz.z)
+			if b >= 0 and icerde(poz.x, poz.z):
+				kat_b = b
+				kat.ac(b)
 		var gercek := eski.distance_to(poz) / maxf(dt, 0.001)
 		# duvara sürtünürken anlık hız oynasa da adım düzeni bozulmaz
 		adim_hizi = lerpf(adim_hizi, gercek, minf(1.0, dt * 6.0))
@@ -732,6 +748,7 @@ func _process(dt: float) -> void:
 		ben.position = poz
 		ben.rotation.y = yaw
 		ben.nisan = clampf(egim + 0.05, -0.6, 0.6)
+	kat.goster(kat_b if durum == "yer" and surus.arac == null else -1)
 	if parasut:
 		parasut.position = poz
 		parasut.rotation.y = yaw
@@ -759,8 +776,6 @@ func _yuru(d: Vector3) -> void:
 func _in_yere(y: float) -> void:
 	poz.y = y
 	durum = "yer"
-	dusuyor = 0.0
-	kat.yol.clear()
 	kat_b = kat.bina(poz.x, poz.z) if y > 0 else -1
 	if kat_b >= 0:
 		kat.ac(kat_b)
@@ -770,48 +785,10 @@ func _in_yere(y: float) -> void:
 		parasut.queue_free()
 		parasut = null
 	egim = -0.1
-	bilgi("Çatıya indin! Merdivenden aşağı in." if y > 0 else "İndin. Bölgeyi temizle!")
+	bilgi("Çatıya indin! Merdiven girişinden yürüyerek in." if y > 0 else "İndin. Son kalan sen ol!")
 
-## üst katta duvarların içinde kalınır; çatıda kenardan atlanabilir
-func _yukarida_yuru(d: Vector3) -> void:
-	var cati := kat.kat(kat_b, poz.y) >= kat.kat_sayisi(kat_b)
-	for e in [Vector3(d.x, 0, 0), Vector3(0, 0, d.z)]:
-		if cati or kat.icinde(kat_b, poz.x + e.x, poz.z + e.z, 0.3):
-			poz += e
-	if cati and not Geometry2D.is_point_in_polygon(Vector2(poz.x, poz.z), kat.poligon[kat_b]):
-		var o := kat.bina(poz.x, poz.z)
-		if o >= 0 and absf(kat.boy[o] - poz.y) < 1.0:
-			kat_b = o
-			poz.y = kat.boy[o]
-			kat.ac(o)
-		else:
-			dusuyor = -1.0
-			dusus_basi = poz.y
-
-func _dus(dt: float, d: Vector3) -> void:
-	dusuyor -= 14.0 * dt
-	poz += d
-	poz.y += dusuyor * dt
-	var h := kat.yukseklik(poz.x, poz.z)
-	if h > dusus_basi - 0.5:
-		h = 0.0
-	if poz.y > h:
-		return
-	poz.y = h
-	dusuyor = 0.0
-	var zarar := maxf(0.0, dusus_basi - h - 4.0) * 6.0
-	if Profil.yukle().ayakkabi == "bot":
-		zarar *= 0.7
-	if zarar > 0:
-		can -= zarar
-		hasar = 0.4
-	if h > 0:
-		kat_b = kat.bina(poz.x, poz.z)
-		kat.ac(kat_b)
-	else:
-		kat_b = -1
-		if dolu(poz.x, poz.z, 0.28):
-			poz = _bos_yer(poz, 0, 6)
+func zorluk_katsayisi() -> float:
+	return [0.7, 1.0, 1.35][Profil.yukle().zorluk] + minf(Profil.seviye() - 1, 15) * 0.04
 
 func _bakis() -> Vector3:
 	return Vector3(sin(yaw) * cos(egim), sin(egim), cos(yaw) * cos(egim))
@@ -824,7 +801,7 @@ func _kamera(dt: float) -> void:
 	var uzak := 3.4
 	var yana := 0.7
 	# omuz tarafı duvarsa kamera öbür omza geçer
-	if durum == "yer" and poz.y < 1.5 and dolu(poz.x + sag.x * 0.8, poz.z + sag.z * 0.8, 0.1):
+	if durum == "yer" and kat_b < 0 and dolu(poz.x + sag.x * 0.8, poz.z + sag.z * 0.8, 0.1):
 		yana = 0.15
 	if durum == "heli":
 		uzak = 14.0
@@ -840,16 +817,12 @@ func _kamera(dt: float) -> void:
 	var hedef := bas + sag * yana - f * uzak
 	if durum == "yer":
 		# kamera duvarın içine girmesin
-		var katta := poz.y > 1.5 and kat_b >= 0 and kat.kat(kat_b, poz.y) < kat.kat_sayisi(kat_b)
+		var katta := kat_b >= 0 and not kat.catida(kat_b, poz.y)
 		for i in range(1, 13):
 			var p := bas.lerp(hedef, i / 12.0)
 			var takildi := false
-			if katta:
-				takildi = not kat.icinde(kat_b, p.x, p.z, 0.1)
-			elif poz.y > 1.5:
-				takildi = kat.engel(p)
-			else:
-				takildi = (p.y < 3.0 and dolu(p.x, p.z, 0.15)) or kat.engel(p, kat_b)
+			if not katta:
+				takildi = kat.engel(p) if poz.y > 1.5 else ((p.y < 3.0 and dolu(p.x, p.z, 0.15)) or kat.engel(p))
 			if takildi:
 				hedef = bas.lerp(hedef, (i - 1) / 12.0)
 				break
@@ -857,7 +830,7 @@ func _kamera(dt: float) -> void:
 		# yalnız içerideyken ya da duvar kamerayı karaktere yapıştırınca gözden bakılır
 		# (dürbünde kamera zaten yakın durur; bu yüzden gözden bakışa geçmez)
 		var ara := Vector2(hedef.x - bas.x, hedef.z - bas.z).length()
-		gozden = katta or (poz.y < 1.5 and icerde(poz.x, poz.z)) or ara < (0.95 if gozden else 0.7)
+		gozden = katta or ara < (0.95 if gozden else 0.7)
 		if gozden:
 			hedef = bas + Vector3(f.x, 0, f.z).normalized() * 0.12 + Vector3(0, 0.05, 0)
 			ben.visible = false
@@ -942,6 +915,8 @@ func _silah(dt: float) -> void:
 		return
 	mermi -= 1
 	bekle = s[2]
+	ses_t = 3.0
+	ses_yeri = poz
 	var o := kam.position
 	var f := _bakis()
 	var son: Vector3 = o + f * s[4]
@@ -949,7 +924,10 @@ func _silah(dt: float) -> void:
 	var t := maxf(0.3, o.distance_to(poz + Vector3(0, 1.4, 0)) - 0.3)
 	while t < s[4]:
 		var p := o + f * t
-		if p.y < 0 or kat.engel(p, ust_bina()):
+		if kat_b >= 0 and kat.duvar_keser(kat_b, o, p):
+			son = p
+			break
+		if p.y < 0 or kat.engel(p, kat_b):
 			son = p
 			break
 		t += 0.5
@@ -970,6 +948,7 @@ func _silah(dt: float) -> void:
 		vurus = 0.2
 		vurulan.n.sars = 1.0
 		vurulan.ates = maxf(vurulan.ates, 0.5)
+		vurulan.merak = poz
 		if vurulan.can <= 0:
 			_olum(vurulan, Vector3(f.x, 0, f.z).normalized(), son.y - vurulan.n.position.y)
 			bilgi("Kafadan!" if kafa else "Rakip etkisiz")
@@ -1015,7 +994,8 @@ func yeniden_doldur() -> void:
 	if ben and ben.tur != "haydar" and doldur <= 0 and yedek > 0 and mermi < SILAH[ben.tur][3]:
 		doldur = SILAH[ben.tur][5] * (0.75 if Profil.yukle().eldiven == "var" else 1.0)
 
-func _olum(d: Dictionary, yon: Vector3, vurulan_y: float) -> void:
+func _olum(d: Dictionary, yon: Vector3, vurulan_y: float, benim := true) -> void:
+	d.can = minf(d.can, 0.0)
 	var a: Asker = d.n
 	_engel_kur(a.position)
 	a.iskelet.process_mode = Node.PROCESS_MODE_INHERIT
@@ -1037,7 +1017,8 @@ func _olum(d: Dictionary, yon: Vector3, vurulan_y: float) -> void:
 		icerik.append("g_" + d.kiyafet)
 	var zy := kat.yukseklik(a.position.x, a.position.z)
 	esya.birak("ganimet", Vector3(a.position.x, zy if a.position.y > zy - 0.5 else 0.0, a.position.z), icerik)
-	_odul(50, 100)
+	if benim:
+		_odul(50, 100)
 	if dusmanlar.all(func(x): return x.can <= 0):
 		durum = "bitti"
 		_kaydet()
@@ -1045,53 +1026,142 @@ func _olum(d: Dictionary, yon: Vector3, vurulan_y: float) -> void:
 		bilgi("GÖREV TAMAMLANDI")
 
 func _odul(para: int, xp: int) -> void:
-	kazanc[0] += para
-	kazanc[1] += xp
-	Profil.kazan(para, xp)
+	var k: float = [0.8, 1.0, 1.4][Profil.yukle().zorluk]
+	kazanc[0] += int(para * k)
+	kazanc[1] += int(xp * k)
+	Profil.kazan(int(para * k), int(xp * k))
+
+## herkes herkese karşı: rakipler birbirini de arar ve vurur
+func _karar(d: Dictionary, avci: int) -> void:
+	var a: Asker = d.n
+	var gorus := 30.0 + 22.0 * zorluk
+	var adaylar := []
+	for o in dusmanlar:
+		if o != d and o.can > 0 and a.position.distance_squared_to(o.n.position) < gorus * gorus:
+			adaylar.append([a.position.distance_to(o.n.position), o])
+	var u := a.position.distance_to(poz)
+	# aynı anda seni kovalayanların sayısı sınırlı
+	var sinir := 1 + int(round(zorluk * 1.6))
+	if u < gorus and (avci < sinir or (d.hedef is String)):
+		adaylar.append([u, "ben"])
+	adaylar.sort_custom(func(x, y): return x[0] < y[0])
+	var eski = d.hedef
+	d.hedef = null
+	for i in mini(4, adaylar.size()):
+		var h = adaylar[i][1]
+		var yer: Vector3 = poz if h is String else h.n.position
+		if _gorur(a.position, yer):
+			d.hedef = h
+			break
+	if d.hedef != null and typeof(d.hedef) != typeof(eski):
+		d.ates = maxf(d.ates, 1.3 / zorluk)  # fark edince hemen ateş etmez
+	# silah sesine bakmaya gelir
+	if d.hedef == null and ses_t > 0.0 and u < 45.0 + 20.0 * zorluk and avci < sinir and randf() < 0.4 * zorluk:
+		d.merak = ses_yeri
+
+func _yol_ciz(a: Asker, hedef: Vector3) -> PackedVector2Array:
+	var y := yol_ag.get_point_path(_h(a.position.x, a.position.z), _h(hedef.x, hedef.z), true)
+	if y.size() > 0:
+		y.remove_at(0)
+	return y
 
 func _dusman(dt: float) -> void:
+	ses_t -= dt
+	var avci := 0
+	for d in dusmanlar:
+		if d.can > 0 and d.hedef is String:
+			avci += 1
+	var gorunen := 240.0 if durbun else 160.0
 	for d in dusmanlar:
 		if d.can <= 0:
 			continue
 		var a: Asker = d.n
 		a.sars = move_toward(a.sars, 0.0, dt * 4.0)
-		var f := poz - a.position
-		var u := f.length()
-		var yakin := u < 110
-		a.visible = u < 160
+		var u := a.position.distance_to(poz)
+		var yakin := u < (200.0 if durbun else 90.0)
+		a.visible = u < gorunen
 		a.iskelet.process_mode = Node.PROCESS_MODE_INHERIT if yakin else Node.PROCESS_MODE_DISABLED
 		a.oynatici.active = yakin
+		if d.hedef is Dictionary and d.hedef.can <= 0:
+			d.hedef = null
 		d.t -= dt
-		var gorur := u < 55 and _gorur(a.position, poz)
+		if d.t <= 0:
+			d.t = randf_range(0.8, 1.6)
+			if d.hedef is String:
+				avci -= 1
+			_karar(d, avci)
+			if d.hedef is String:
+				avci += 1
+			# nereye yürüyecek
+			var gidis = null
+			if d.hedef != null:
+				var yer: Vector3 = poz if d.hedef is String else d.hedef.n.position
+				if a.position.distance_to(yer) > 24.0:
+					gidis = yer
+			elif d.merak != null:
+				gidis = d.merak
+				if a.position.distance_to(d.merak) < 8.0:
+					d.merak = null
+			else:
+				if a.position.distance_to(d.gez) < 3.0 or d.yol.is_empty():
+					var m: Vector3 = esya.merkez
+					var disari: bool = Vector2(a.position.x - m.x, a.position.z - m.z).length() > esya.yari_cap * 0.85
+					d.gez = _bos_yer(a.position.move_toward(m, 25.0) if disari else a.position, 4, 22)
+				gidis = d.gez
+				# aramaya çıkar: az kişi kaldıkça ve zorlaştıkça seni daha çok arar
+				if randf() < (0.012 if kalan() > 8 else 0.08) * zorluk:
+					d.merak = _bos_yer(poz, 6, 30)
+			d.yol = _yol_ciz(a, gidis) if gidis != null else PackedVector2Array()
 		var yurur := false
-		if gorur and u < 30:
+		if d.hedef != null:
+			var yer: Vector3 = poz if d.hedef is String else d.hedef.n.position
+			var f := yer - a.position
 			a.rotation.y = lerp_angle(a.rotation.y, atan2(f.x, f.z), minf(1.0, dt * 6))
-			a.nisan = 0.0
+			a.nisan = clampf(atan2(f.y, Vector2(f.x, f.z).length()), -0.7, 0.7)
 			d.ates -= dt
 			if d.ates <= 0:
-				d.ates = randf_range(0.6, 1.6)
-				_ses(SES[d.t2], a.position + Vector3(0, 1.4, 0), -3.0)
-				var tutar := randf() < clampf(0.65 - u * 0.016 - (0.15 if egik else 0.0), 0.08, 0.6)
-				_iz(a.position + Vector3(0, 1.3, 0) + f.normalized() * 0.6, poz + Vector3(0 if tutar else randf_range(-1.5, 1.5), 1.2, 0 if tutar else randf_range(-1.5, 1.5)))
-				if tutar:
-					yarala(14.0 if d.can > 100 else 7.0, randf() < 0.12)
-		elif u < 90:
-			if d.t <= 0:
-				d.t = randf_range(1.0, 2.0)
-				d.yol = yol_ag.get_point_path(_h(a.position.x, a.position.z), _h(poz.x, poz.z), true)
-				if d.yol.size() > 0:
-					d.yol.remove_at(0)
-			if d.yol.size() > 0:
-				var hedef := Vector2(d.yol[0].x * 2 - yarim.x + 1, d.yol[0].y * 2 - yarim.y + 1)
-				var y := Vector3(hedef.x, 0, hedef.y) - a.position
-				if y.length() < 0.5:
-					d.yol.remove_at(0)
+				d.ates = randf_range(0.7, 1.7) / sqrt(zorluk)
+				if _gorur(a.position, yer):
+					_rakip_atesi(d, yer, f.length())
 				else:
-					var adim := y.normalized() * 1.5 * dt
-					a.position += adim
+					d.hedef = null
+		if d.yol.size() > 0 and (d.hedef == null or d.yol.size() > 0 and a.position.distance_to(poz if d.hedef is String else d.hedef.n.position) > 24.0):
+			var h := Vector2(d.yol[0].x * 2 - yarim.x + 1, d.yol[0].y * 2 - yarim.y + 1)
+			var y := Vector3(h.x, 0, h.y) - a.position
+			if y.length() < 0.5:
+				d.yol.remove_at(0)
+			else:
+				a.position += y.normalized() * (1.3 + 0.4 * zorluk) * dt
+				if d.hedef == null:
 					a.rotation.y = lerp_angle(a.rotation.y, atan2(y.x, y.z), minf(1.0, dt * 8))
-					yurur = true
+					a.nisan = 0.0
+				yurur = true
 		a.oyna("walk" if yurur else "idle", 1.5)
+
+func _rakip_atesi(d: Dictionary, yer: Vector3, u: float) -> void:
+	var a: Asker = d.n
+	var bana: bool = d.hedef is String
+	if a.position.distance_to(poz) < 120.0:
+		_ses(SES[d.t2], a.position + Vector3(0, 1.4, 0), -3.0)
+	var sans := clampf((0.6 - u * 0.009) * zorluk - (0.15 if egik else 0.0), 0.05, 0.75) if bana else 0.22
+	var tutar := randf() < sans
+	var agiz := a.position + Vector3(0, 1.3, 0)
+	var sapma := Vector3.ZERO if tutar else Vector3(randf_range(-1.5, 1.5), randf_range(-0.3, 0.6), randf_range(-1.5, 1.5))
+	if a.position.distance_to(poz) < 90.0:
+		_iz(agiz + (yer - a.position).normalized() * 0.6, yer + Vector3(0, 1.2, 0) + sapma)
+	if not tutar:
+		return
+	if bana:
+		yarala(8.0 * zorluk * (1.7 if d.t2 in ["pompa", "lmg"] and u < 15 else 1.0), randf() < 0.07 * zorluk)
+	elif esya.sure > 20.0:
+		var o: Dictionary = d.hedef
+		o.can -= 14.0
+		o.n.sars = 0.6
+		if o.can <= 0:
+			d.hedef = null
+			_olum(o, (o.n.position - a.position).normalized(), 1.0, false)
+			if durum == "yer":
+				bilgi("Rakipler birbirini vuruyor · kalan %d" % kalan())
 
 func yarala(d: float, kafa := false) -> void:
 	if kafa:
