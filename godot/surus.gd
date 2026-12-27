@@ -1,28 +1,51 @@
-# Araba sürme ve metrobüs
+# Araç sürme (ayrı gaz / fren / yön düğmeleri), dönen tekerlek ve direksiyon, metrobüs
 class_name Surus
 extends Node3D
 var oyun
-var arabalar: Array = []   # {"n":düğüm, "trafik":sözlük veya null}
-var arac = null            # sürülen araba
+var arabalar: Array = []   # {"n":düğüm, "trafik":sözlük veya null, "tip":ad, "renk":Color}
+var arac = null            # sürülen araç
 var hiz := 0.0
 var direksiyon := 0.0
+var teker_aci := 0.0
 var ic_gorunum := false
-var kokpit: Node3D
-var simit: Node3D
+var model: Node3D          # sürülen aracın parçalı görünümü
 var otobusler: Array = []
 
 func kur() -> void:
-	# binanın içine taşan park halindeki arabalar açığa alınır, yer yoksa kaldırılır
+	# binanın içine taşan park halindeki araçlar açığa alınır, yer yoksa kaldırılır
 	for a in arabalar.duplicate():
 		var f := Vector3(sin(a.n.rotation.y), 0, cos(a.n.rotation.y))
-		if not a.trafik and _carpar(a.n.position, f) > 0 and not _aciga_al(a.n, 2.0):
+		if not a.trafik and _carpar(a.n.position, f, a.tip) > 0 and not _aciga_al(a.n, 2.0, a.tip):
 			arabalar.erase(a)
 			a.n.queue_free()
-	_kokpit_kur()
 	_otobus_kur()
 
+## yeni bir araç koyar; renk verilmezse türüne uygun seçilir
+func yeni(tip: String, yer: Vector3, aci: float, renk = null) -> Dictionary:
+	if renk == null:
+		renk = Arac.SARI if tip == "taksi" else Arac.BOYA.pick_random()
+	var n := Arac.tek(tip, renk)
+	oyun.add_child(n)
+	n.position = yer
+	n.rotation.y = aci
+	n.visibility_range_end = 170.0
+	var a := {"n": n, "trafik": null, "tip": tip, "renk": renk}
+	arabalar.append(a)
+	return a
+
+## inilen yerin yakınına motosiklet, ATV ve araba
+func yakina(p: Vector3) -> void:
+	for tip in ["motosiklet", "pikap", "atv"]:
+		for t in 30:
+			var q: Vector3 = oyun._bos_yer(p, 6, 22)
+			var a := yeni(tip, q, randf() * TAU)
+			if _aciga_al(a.n, 6.0, tip) and a.n.position.distance_to(p) < 40:
+				break
+			arabalar.erase(a)
+			a.n.queue_free()
+
 func yakin_araba():
-	var en := 3.2
+	var en := 3.4
 	var sec = null
 	for a in arabalar:
 		var u: float = a.n.position.distance_to(oyun.poz)
@@ -42,94 +65,148 @@ func bin_in() -> void:
 		oyun.araclar.erase(a.trafik)
 		a.trafik = null
 	arac = a
-	arac.n.visibility_range_end = 0
-	var on := Vector3(sin(arac.n.rotation.y), 0, cos(arac.n.rotation.y))
-	if not _acik(arac.n.position, on, 8.0):
-		if not _aciga_al(arac.n, 8.0):
-			_aciga_al(arac.n, 2.0)
+	var n: Node3D = a.n
+	var on := Vector3(sin(n.rotation.y), 0, cos(n.rotation.y))
+	if not _acik(n.position, on, 8.0, a.tip):
+		if not _aciga_al(n, 8.0, a.tip):
+			_aciga_al(n, 2.0, a.tip)
+	model = Arac.surulen(a.tip, a.renk)
+	add_child(model)
+	model.transform = n.transform
+	n.visible = false
 	hiz = 0.0
-	oyun.yaw = arac.n.rotation.y
+	direksiyon = 0.0
+	oyun.yaw = n.rotation.y
+	oyun.egim = -0.18
 	oyun.egik = false
 	oyun.durbun = false
 	oyun.ates_basili = false
-	oyun.bilgi("Sol parmak: gaz, fren ve direksiyon")
+	oyun.bilgi("%s · GAZ, FREN ve ok düğmeleriyle sür" % Arac.TIP[a.tip].ad)
 
-func _acik(p: Vector3, f: Vector3, onu: float) -> bool:
+func _acik(p: Vector3, f: Vector3, onu: float, tip: String) -> bool:
 	for i in int(onu * 5) + 1:
-		if _carpar(p + f * (i * 0.2), f) > 0:
+		if _carpar(p + f * (i * 0.2), f, tip) > 0:
 			return false
 	return true
 
-## duvar dibine sıkışmış arabayı en yakın, önü açık yere alır
-func _aciga_al(n: Node3D, onu: float) -> bool:
+## duvar dibine sıkışmış aracı en yakın, önü açık yere alır
+func _aciga_al(n: Node3D, onu: float, tip: String) -> bool:
 	for r in 40:
 		for a in 16:
 			var p := n.position + Vector3(sin(a * TAU / 16), 0, cos(a * TAU / 16)) * r * 0.5
 			for don in [0.0, PI / 2, PI / 4, -PI / 4]:
 				var y: float = n.rotation.y + don
 				var f := Vector3(sin(y), 0, cos(y))
-				if _acik(p, f, onu):
+				if _acik(p, f, onu, tip):
 					n.position = p
 					n.rotation.y = y
 					return true
 	return false
 
 func _in() -> void:
-	var sag := Vector3(-cos(arac.n.rotation.y), 0, sin(arac.n.rotation.y))
-	var yer: Vector3 = arac.n.position
+	var n: Node3D = arac.n
+	var sag := Vector3(-cos(n.rotation.y), 0, sin(n.rotation.y))
+	var yer: Vector3 = n.position
 	for d in [sag * -1.7, sag * 1.7, sag * -2.6, sag * 2.6]:
 		if not oyun.dolu(yer.x + d.x, yer.z + d.z, 0.3):
 			oyun.poz = yer + d
 			break
-	arac.n.visible = true
+	n.visible = true
+	model.queue_free()
+	model = null
 	arac = null
 	ic_gorunum = false
-	kokpit.visible = false
 	hiz = 0.0
+	oyun.ben.in_araçtan()
 
-## sürerken her kare
+## sürerken her kare. gir.x: yön, gir.y: eksi gaz, artı fren/geri
 func sur(dt: float, gir: Vector2) -> void:
+	var t: Dictionary = Arac.TIP[arac.tip]
 	var gaz := -gir.y
 	if gaz > 0.15:
-		hiz = move_toward(hiz, 22.0 * gaz, (7.0 if hiz >= 0 else 18.0) * dt)
+		hiz = move_toward(hiz, t.hiz * gaz, (t.ivme if hiz >= 0 else 20.0) * dt * (1.0 - clampf(hiz / t.hiz, 0.0, 1.0) * 0.6))
 	elif gaz < -0.15:
-		hiz = move_toward(hiz, -6.0, (18.0 if hiz > 0 else 5.0) * dt)
+		hiz = move_toward(hiz, -7.0, (22.0 if hiz > 0 else 6.0) * dt)
 	else:
-		hiz = move_toward(hiz, 0.0, 4.0 * dt)
-	direksiyon = move_toward(direksiyon, gir.x, dt * 4.0)
+		hiz = move_toward(hiz, 0.0, 3.5 * dt)
+	direksiyon = move_toward(direksiyon, gir.x, dt * (3.0 if absf(gir.x) > 0.1 else 5.0))
 	var n: Node3D = arac.n
-	var y: float = n.rotation.y - direksiyon * clampf(hiz / 6.0, -1.0, 1.0) * 1.7 * dt
-	var f := Vector3(sin(y), 0, cos(y))
-	var yeni := n.position + f * hiz * dt
-	# yalnız daha çok saplanacaksa durur: duvar dibine park etmiş araba da çıkabilsin
-	var simdi := _carpar(n.position, Vector3(sin(n.rotation.y), 0, cos(n.rotation.y)))
-	if _carpar(yeni, f) > simdi:
-		if absf(hiz) > 9.0:
-			oyun.yarala((absf(hiz) - 9.0) * 1.2)
-		hiz = -hiz * 0.25
-	else:
-		n.position = yeni
-		var donus := y - n.rotation.y
-		n.rotation.y = y
-		oyun.yaw += donus
-	# bakış yavaşça arabanın arkasına döner
-	if oyun.surukle <= -1.2:
-		oyun.yaw = lerp_angle(oyun.yaw, n.rotation.y, minf(1.0, dt * 3.0))
+	# hızlandıkça direksiyon yumuşar: yüksek hızda savrulmaz
+	var tutus: float = clampf(hiz / 5.0, -1.0, 1.0) * t.don / (1.0 + maxf(0.0, absf(hiz) - 10.0) * 0.045)
+	var y: float = n.rotation.y - direksiyon * tutus * dt
+	var oldu := _ilerle(n, y, dt)
+	if not oldu and absf(hiz) > 0.3:
+		# duvara değince geri sekmez, duvar boyunca kayar
+		for a in [0.12, -0.12, 0.3, -0.3, 0.55, -0.55]:
+			if _ilerle(n, y + a, dt):
+				oldu = true
+				hiz *= 1.0 - absf(a) * dt * 4.0
+				break
+		if not oldu:
+			if absf(hiz) > 12.0:
+				oyun.yarala((absf(hiz) - 12.0) * 1.0)
+			hiz = -hiz * 0.15
+	# bakış arabanın arkasında kalır (parmakla bakılıyorsa karışmaz)
+	if oyun.surukle <= -1.0:
+		oyun.yaw = lerp_angle(oyun.yaw, n.rotation.y + (PI if hiz < -1.0 else 0.0) * 0.0, minf(1.0, dt * 4.0))
 		oyun.egim = lerpf(oyun.egim, -0.18, minf(1.0, dt * 2.0))
 	oyun.poz = n.position
+	var f := Vector3(sin(n.rotation.y), 0, cos(n.rotation.y))
 	if absf(hiz) > 4.0:
 		for d in oyun.dusmanlar:
-			if d.can > 0 and d.n.position.distance_to(n.position + f * 1.2 * signf(hiz)) < 1.7:
+			if d.can > 0 and d.n.position.distance_to(n.position + f * t.uz * 0.7 * signf(hiz)) < 1.7:
 				d.can = 0
 				oyun._olum(d, f * signf(hiz) * 2.0, 1.0)
 				oyun.bilgi("Rakip etkisiz")
-	simit.rotation.z = direksiyon * 1.9
+	_parcalar(dt, t)
 
-func _carpar(p: Vector3, f: Vector3) -> int:
+func _ilerle(n: Node3D, y: float, dt: float) -> bool:
+	var f := Vector3(sin(y), 0, cos(y))
+	var yeni_yer := n.position + f * hiz * dt
+	# yalnız daha çok saplanacaksa durur: duvar dibine park etmiş araç da çıkabilsin
+	var simdi := _carpar(n.position, Vector3(sin(n.rotation.y), 0, cos(n.rotation.y)), arac.tip)
+	if _carpar(yeni_yer, f, arac.tip) > simdi:
+		return false
+	n.position = yeni_yer
+	oyun.yaw += y - n.rotation.y
+	n.rotation.y = y
+	return true
+
+func _parcalar(dt: float, t: Dictionary) -> void:
+	var n: Node3D = arac.n
+	model.transform = n.transform
+	if arac.tip == "motosiklet":
+		# virajda yatar
+		model.rotation.z = direksiyon * clampf(absf(hiz) / 18.0, 0.0, 1.0) * 0.42
+	teker_aci = fmod(teker_aci + hiz * dt / 0.34, TAU)
+	for p in model.get_children():
+		var ilk: Transform3D = p.get_meta("ilk")
+		var ad := str(p.name)
+		if ad.begins_with("teker"):
+			var yon := -direksiyon * 0.5 if ad.begins_with("tekerO") else 0.0
+			p.transform = Transform3D(Basis(Vector3.UP, yon) * Basis(Vector3.RIGHT, teker_aci), ilk.origin)
+		elif ad == "direksiyon":
+			if arac.tip in ["motosiklet", "atv"]:
+				p.transform = Transform3D(Basis(Vector3.UP, -direksiyon * 0.42), ilk.origin)
+			else:
+				p.transform = ilk * Transform3D(Basis(Vector3.BACK, direksiyon * 2.4), Vector3.ZERO)
+
+## sürücünün koltuğa oturuşu (kamera içten bakarken gizlenir)
+func surucu() -> void:
+	var t: Dictionary = Arac.TIP[arac.tip]
+	var d: Node3D = model.get_node("direksiyon")
+	var motor: bool = arac.tip in ["motosiklet", "atv"]
+	oyun.ben.otur(model.transform * t.koltuk, arac.n.rotation.y, t.ayak, d.get_meta("ilk").origin - t.koltuk, direksiyon * (0.42 if motor else 2.4), motor)
+	oyun.ben.visible = not ic_gorunum
+
+func _carpar(p: Vector3, f: Vector3, tip := "sedan") -> int:
+	var t: Dictionary = Arac.TIP[tip]
 	var adet := 0
 	var sag := Vector3(-f.z, 0, f.x)
-	for u in [-1.9, 0.0, 1.9]:
-		for v in [-0.75, 0.75]:
+	var uz: float = t.uz - 0.2
+	var gen: float = t.gen - 0.08
+	for u in [-uz, 0.0, uz]:
+		for v in [-gen, gen]:
 			var q: Vector3 = p + f * u + sag * v
 			var k: int = oyun._k(q.x, q.z)
 			if k < 0 or oyun.solid[k]:
@@ -139,25 +216,24 @@ func _carpar(p: Vector3, f: Vector3) -> int:
 func kamera(dt: float) -> void:
 	var kam: Camera3D = oyun.kam
 	var n: Node3D = arac.n
-	n.visible = not ic_gorunum
-	kokpit.visible = ic_gorunum
+	var t: Dictionary = Arac.TIP[arac.tip]
 	var f: Vector3 = oyun._bakis()
 	if ic_gorunum:
-		kokpit.transform = n.transform
-		kam.position = n.transform * Vector3(0.38, 1.32, -0.15)
+		var ileri := Vector3(sin(n.rotation.y), 0, cos(n.rotation.y))
+		kam.position = model.transform * (t.koltuk + Vector3(0, 0.76, 0)) + ileri * (-0.04 if arac.tip != "motosiklet" else 0.25)
 		kam.look_at(kam.position + f)
-		kam.fov = lerpf(kam.fov, 72.0, minf(1.0, dt * 8))
+		kam.fov = lerpf(kam.fov, 75.0, minf(1.0, dt * 8))
 		return
-	var bas := n.position + Vector3(0, 1.7, 0)
-	var hedef := bas - f * 7.0 + Vector3(0, 0.8, 0)
+	var bas := n.position + Vector3(0, 1.6, 0)
+	var hedef: Vector3 = bas - f * t.kam + Vector3(0, 0.7, 0)
 	for i in range(1, 15):
 		var p := bas.lerp(hedef, i / 14.0)
-		if p.y < 3.0 and oyun.dolu(p.x, p.z, 0.15):
+		if p.y < 4.0 and oyun.dolu(p.x, p.z, 0.15):
 			hedef = bas.lerp(hedef, maxf(i - 1, 3) / 14.0) + Vector3(0, (14 - i) * 0.12, 0)
 			break
 	kam.position = hedef
 	kam.look_at(bas + f * 6.0)
-	kam.fov = lerpf(kam.fov, 62.0 + absf(hiz) * 0.5, minf(1.0, dt * 8))
+	kam.fov = lerpf(kam.fov, 62.0 + absf(hiz) * 0.45, minf(1.0, dt * 8))
 
 func _parca(ust: Node3D, mesh: Mesh, yer: Vector3, renk: Color, don := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -176,32 +252,6 @@ func _kutu(ust: Node3D, b: Vector3, yer: Vector3, renk: Color, don := Vector3.ZE
 	var m := BoxMesh.new()
 	m.size = b
 	return _parca(ust, m, yer, renk, don)
-
-func _kokpit_kur() -> void:
-	kokpit = Node3D.new()
-	add_child(kokpit)
-	var koyu := Color(0.06, 0.065, 0.075)
-	var deri := Color(0.12, 0.12, 0.13)
-	_kutu(kokpit, Vector3(1.7, 0.22, 0.45), Vector3(0, 0.9, 0.85), deri)
-	_kutu(kokpit, Vector3(1.6, 0.04, 1.0), Vector3(0, 0.82, 1.45), Color(0.25, 0.27, 0.3))
-	_kutu(kokpit, Vector3(0.34, 0.12, 0.05), Vector3(0.38, 1.03, 0.66), koyu, Vector3(-0.3, 0, 0))
-	_kutu(kokpit, Vector3(0.3, 0.19, 0.03), Vector3(-0.06, 0.95, 0.62), Color(0.1, 0.35, 0.55), Vector3(-0.2, 0, 0))
-	for x in [-0.82, 0.82]:
-		_kutu(kokpit, Vector3(0.08, 0.9, 0.08), Vector3(x, 1.37, 0.6), koyu, Vector3(-0.75, 0, 0))
-		_kutu(kokpit, Vector3(0.1, 0.5, 1.9), Vector3(x * 1.05, 0.68, -0.15), deri)
-	_kutu(kokpit, Vector3(1.66, 0.07, 1.2), Vector3(0, 1.68, -0.3), Color(0.16, 0.16, 0.17))
-	_kutu(kokpit, Vector3(0.24, 0.09, 0.03), Vector3(0, 1.58, 0.35), koyu)
-	simit = Node3D.new()
-	simit.position = Vector3(0.38, 0.93, 0.5)
-	kokpit.add_child(simit)
-	var t := TorusMesh.new()
-	t.inner_radius = 0.16
-	t.outer_radius = 0.2
-	_parca(simit, t, Vector3.ZERO, koyu, Vector3(PI / 2, 0, 0))
-	_kutu(simit, Vector3(0.33, 0.04, 0.03), Vector3.ZERO, koyu)
-	_kutu(simit, Vector3(0.04, 0.17, 0.03), Vector3(0, -0.08, 0), koyu)
-	kokpit.visible = false
-
 func _otobus_kur() -> void:
 	for yol in oyun.H.get("otobus", []):
 		var uz := 0.0

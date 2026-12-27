@@ -15,6 +15,11 @@ var oynatici: AnimationPlayer
 var silah: MeshInstance3D
 var tur := "rifle"
 var durum := ""
+var kim := 0
+var rakip_mi := false
+var govde_mat: ShaderMaterial
+var kafa_mat: ShaderMaterial
+var savur := 0.0  # Haydar savurma (1 → 0)
 var nisan := 0.0  # silahın yukarı/aşağı açısı
 var sars := 0.0   # vurulunca gövdenin geriye savrulması
 var kollar: Kollar
@@ -61,27 +66,42 @@ func kur(no: int, silah_turu: String, silah_mesh: Mesh, rakip := false) -> void:
 	var eski: Node = model.find_child("AnimationPlayer", true, false)
 	if eski:
 		eski.free()
+	kim = no
+	rakip_mi = rakip
 	var mi: MeshInstance3D = iskelet.find_children("*", "MeshInstance3D", true, false)[0]
+	mi.mesh = Gorunum.ag(no, mi, iskelet)
 	for i in mi.mesh.get_surface_count():
 		var ad := mi.mesh.surface_get_material(i).resource_name
-		var m := StandardMaterial3D.new()
 		var parca := ""
 		for p in ["body", "head", "helmet", "equipment"]:
 			if p in ad:
 				parca = p
 		var yol := "res://karakter/av%d/%s" % [no, parca]
+		if (parca == "body" or parca == "head") and ResourceLoader.exists(yol + ".jpg"):
+			var n: Texture2D = load(yol + "_n.jpg") if ResourceLoader.exists(yol + "_n.jpg") else null
+			var sm: ShaderMaterial
+			if parca == "body":
+				sm = Gorunum.govde(load(yol + ".jpg"), n)
+				if rakip:
+					sm.set_shader_parameter("ton", Vector3(0.62, 0.42, 0.4))
+				govde_mat = sm
+			else:
+				sm = Gorunum.kafa(load(yol + ".jpg"), n, no >= 6)
+				kafa_mat = sm
+			mi.set_surface_override_material(i, sm)
+			continue
+		var m := StandardMaterial3D.new()
 		if parca != "" and ResourceLoader.exists(yol + ".jpg"):
 			m.albedo_texture = load(yol + ".jpg")
 			if ResourceLoader.exists(yol + "_n.jpg"):
 				m.normal_enabled = true
 				m.normal_texture = load(yol + "_n.jpg")
-			m.roughness = 0.7 if parca == "head" else 0.85
+			m.roughness = 0.85
 		else:
 			m.albedo_color = Color(0.08, 0.085, 0.09)
 			m.metallic = 0.7
 			m.roughness = 0.4
-		# rakipler koyu, kızıl tonlu kıyafetle ayırt edilir
-		if rakip and parca != "head":
+		if rakip:
 			m.albedo_color *= Color(0.62, 0.42, 0.4)
 		mi.set_surface_override_material(i, m)
 	_techizat("%s%d" % ["rakip" if rakip else "av", no])
@@ -100,14 +120,19 @@ func kur(no: int, silah_turu: String, silah_mesh: Mesh, rakip := false) -> void:
 const KEMIK := {"kafa": "Bip01 Head", "gogus": "Bip01 Spine2", "dizL": "Bip01 L Calf", "dizR": "Bip01 R Calf"}
 
 func _techizat(ad: String) -> void:
-	var yol := "res://techizat/%s.glb" % ad
+	_tak("res://techizat/%s.glb" % ad, "kendi")
+
+func _tak(yol: String, grup: String) -> void:
 	if not ResourceLoader.exists(yol):
 		return
 	var s: Node = load(yol).instantiate()
 	for p in s.find_children("*", "MeshInstance3D", true, false):
-		var kemik: String = KEMIK[str(p.name)]
+		var parca := str(p.name)
+		var kemik: String = KEMIK[parca]
 		var t := BoneAttachment3D.new()
 		t.bone_name = kemik
+		t.set_meta("grup", grup)
+		t.set_meta("parca", parca)
 		iskelet.add_child(t)
 		p.get_parent().remove_child(p)
 		p.owner = null
@@ -116,6 +141,52 @@ func _techizat(ad: String) -> void:
 		p.transform = iskelet.get_bone_global_rest(iskelet.find_bone(kemik)).affine_inverse()
 		p.visibility_range_end = 120.0
 	s.free()
+
+## ganimet teçhizatı: kask, yelek, çanta seviyesi (0 = yok)
+func kusan(kask: int, yelek: int, canta: int) -> void:
+	for c in iskelet.get_children():
+		if c is BoneAttachment3D and c.get_meta("grup", "") == "ganimet":
+			iskelet.remove_child(c)
+			c.queue_free()
+	if kask > 0:
+		_tak("res://ekipman/kask%d_%d.glb" % [kask, kim], "ganimet")
+	if yelek > 0:
+		_tak("res://ekipman/yelek%d_%d.glb" % [yelek, kim], "ganimet")
+	if canta > 0:
+		_tak("res://ekipman/canta%d_%d.glb" % [canta, kim], "ganimet")
+	# kask takılınca bere ve kulaklık, yelek ya da çanta takılınca eski sırt teçhizatı çıkar
+	for c in iskelet.get_children():
+		if c is BoneAttachment3D and c.get_meta("grup", "") == "kendi":
+			var p: String = c.get_meta("parca")
+			c.visible = not ((p == "kafa" and kask > 0) or (p == "gogus" and (yelek > 0 or canta > 0)))
+
+func renk_giydir(kiyafet: String, ayakkabi: String, eldiven: String) -> void:
+	if not govde_mat:
+		return
+	var r := Gorunum.renkler(kiyafet, ayakkabi, eldiven)
+	for i in 4:
+		govde_mat.set_shader_parameter(["ust", "alt", "ayak", "el"][i], r[i])
+
+## oyuncunun kayıtlı görünümü
+func giyin(v: Dictionary) -> void:
+	renk_giydir(v.kiyafet, v.ayakkabi, v.eldiven)
+	var ten: Color = Profil.TEN[v.ten][1]
+	if kafa_mat:
+		kafa_mat.set_shader_parameter("ten", Vector3(ten.r, ten.g, ten.b))
+		for k in [["sac", Profil.SAC[v.sac][1]], ["goz", Profil.GOZ[v.goz][1]]]:
+			kafa_mat.set_shader_parameter(k[0], k[1] if k[1] != null else Color(0, 0, 0, 0))
+	var y: float = Profil.OLCU.yapi[v.yapi][1]
+	scale = Vector3(y, Profil.OLCU.boy[v.boy][1], y)
+	var yz: float = Profil.OLCU.yuz[v.yuz][1]
+	_kemik_olcek("Bip01 Head", Vector3.ONE * (1.0 + (yz - 1.0) * 0.5))
+	for yan in ["L", "R"]:
+		_kemik_olcek("Bip01 %s Hand" % yan, Vector3.ONE * Profil.OLCU.el[v.el][1])
+		_kemik_olcek("Bip01 %s Foot" % yan, Vector3.ONE * Profil.OLCU.ayak[v.ayak][1])
+
+func _kemik_olcek(ad: String, o: Vector3) -> void:
+	var k := iskelet.find_bone(ad)
+	if k >= 0:
+		iskelet.set_bone_pose_scale(k, o)
 
 func silah_degistir(t: String, m: Mesh) -> void:
 	tur = t
@@ -153,7 +224,61 @@ func _kol(s: Skeleton3D, yan: String, hedef: Vector3, dirsek: Vector3) -> void:
 	_cevir(s, ust, on, o + yon * x + yana * sqrt(maxf(a * a - x * x, 0.0)))
 	_cevir(s, on, el, o + yon * d)
 
+var oturus = null  # araçta: ayak, direksiyon yeri (kalçaya göre), dönüş, motor mu
+
+## kalça verilen dünya noktasına gelecek şekilde oturur
+func otur(kalca: Vector3, aci: float, ayak: Vector3, simit: Vector3, don: float, motor: bool) -> void:
+	oturus = [ayak, simit, don, motor]
+	oyna("idle", 0.0)
+	silah.visible = false
+	rotation = Vector3(0, aci, 0)
+	var yerel := iskelet.get_bone_global_pose(iskelet.find_bone("Bip01 Pelvis")).origin
+	position = kalca - Basis(Vector3.UP, aci) * (yerel * scale)
+
+func in_araçtan() -> void:
+	oturus = null
+	silah.visible = true
+
+func _bacak(s: Skeleton3D, yan: String, hedef: Vector3, diz: Vector3) -> void:
+	var ust := s.find_bone("Bip01 %s Thigh" % yan)
+	var on := s.find_bone("Bip01 %s Calf" % yan)
+	var el := s.find_bone("Bip01 %s Foot" % yan)
+	var o := s.get_bone_global_pose(ust).origin
+	var a := o.distance_to(s.get_bone_global_pose(on).origin)
+	var b := s.get_bone_global_pose(on).origin.distance_to(s.get_bone_global_pose(el).origin)
+	var yon := hedef - o
+	var d := clampf(yon.length(), 0.05, a + b - 0.005)
+	yon = yon.normalized()
+	var x := (a * a - b * b + d * d) / (2.0 * d)
+	var yana := (diz - yon * diz.dot(yon)).normalized()
+	_cevir(s, ust, on, o + yon * x + yana * sqrt(maxf(a * a - x * x, 0.0)))
+	_cevir(s, on, el, o + yon * d)
+
+func _otur_pozu(s: Skeleton3D) -> void:
+	var p := kemik_yeri(s, "Bip01 Pelvis")
+	var motor: bool = oturus[3]
+	if motor:
+		var sp := s.find_bone("Bip01 Spine1")
+		var g := s.get_bone_global_pose(sp)
+		g.basis = Basis(Vector3.RIGHT, 0.38) * g.basis
+		s.set_bone_global_pose(sp, g)
+	var ayak: Vector3 = oturus[0]
+	_bacak(s, "L", p + ayak, Vector3(0.25 if motor else 0.05, 1.0, 0.6))
+	_bacak(s, "R", p + Vector3(-ayak.x, ayak.y, ayak.z), Vector3(-0.25 if motor else -0.05, 1.0, 0.6))
+	var simit: Vector3 = p + oturus[1]
+	var don: float = oturus[2]
+	for yan in [["L", 1.0], ["R", -1.0]]:
+		var el: Vector3
+		if motor:
+			el = simit + Basis(Vector3.UP, -don) * Vector3(yan[1] * 0.31, 0, -0.02)
+		else:
+			el = simit + Basis(Vector3.BACK, clampf(don, -1.3, 1.3)) * Vector3(yan[1] * 0.17, 0.02, -0.03)
+		_kol(s, yan[0], el, Vector3(yan[1] * 0.7, -1.0, -0.2))
+
 func kollari_kur(s: Skeleton3D) -> void:
+	if oturus:
+		_otur_pozu(s)
+		return
 	if sars > 0.0:
 		var sp := s.find_bone("Bip01 Spine1")
 		var g := s.get_bone_global_pose(sp)
@@ -161,18 +286,33 @@ func kollari_kur(s: Skeleton3D) -> void:
 		s.set_bone_global_pose(sp, g)
 	var gogus := kemik_yeri(s, "Bip01 Spine2")
 	var don := Basis(Vector3.RIGHT, -nisan)
+	if tur == "haydar":
+		# sağ elde sopa: beklerken omuza kalkık, vururken öne iner
+		var a := sin(clampf(1.0 - savur, 0.0, 1.0) * PI) if savur > 0.0 else 0.0
+		var el := gogus + Vector3(-0.3, -0.36, 0.1).lerp(Vector3(-0.16, -0.02, 0.38), a)
+		_kol(s, "R", el, Vector3(-0.7, -1.0, -0.2))
+		_parmaklar(s, ["R"])
+		# beklerken yanda aşağı sarkar; vururken yukarıdan öne iner
+		var aci := 1.25
+		if savur > 0.0:
+			aci = lerpf(-1.3, 0.5, clampf((1.0 - savur) * 1.6, 0.0, 1.0))
+		silah.transform = Transform3D(Basis(Vector3.RIGHT, aci), el + Vector3(0, 0.0, 0.04))
+		return
 	var kisa := tur == "pistol"
 	var kabza := gogus + don * (Vector3(-0.05, 0.08, 0.40) if kisa else Vector3(-0.12, -0.02, 0.20))
 	var on_el := kabza + don * (Vector3(0.05, -0.02, 0.0) if kisa else Vector3(0.07, 0.04, 0.28))
 	_kol(s, "R", kabza + don * Vector3(-0.03, -0.02, -0.06), Vector3(-0.6, -1.0, -0.2))
 	_kol(s, "L", on_el + don * Vector3(0.03, -0.03, -0.05), Vector3(0.8, -0.8, 0.0))
-	for yan in ["R", "L"]:
+	_parmaklar(s, ["R", "L"])
+	silah.transform = Transform3D(don, kabza + don * Vector3(0, 0.03, 0.04))
+
+func _parmaklar(s: Skeleton3D, yanlar: Array) -> void:
+	for yan in yanlar:
 		for p in range(1, 5):
 			for u in ["", "1"]:
 				var k := s.find_bone("Bip01 %s Finger%d%s" % [yan, p, u])
 				if k >= 0:
 					s.set_bone_pose_rotation(k, s.get_bone_rest(k).basis.get_rotation_quaternion() * Quaternion(Vector3.BACK, 0.85))
-	silah.transform = Transform3D(don, kabza + don * Vector3(0, 0.03, 0.04))
 
 ## gerçek fizikle yığılma: iskelet eklemli cisimlere dönüşür, silah elden düşer
 func oldur(yon: Vector3, vurulan_y: float) -> void:

@@ -4,7 +4,8 @@ extends Node3D
 const RENK := {"silah":Color(1.0,0.72,0.15),"can":Color(0.2,0.9,0.4),"mermi":Color(0.9,0.8,0.4),"zirh":Color(0.3,0.65,1.0),"bomba":Color(0.92,0.92,0.95)}
 var oyun
 var liste: Array = []
-var yakin = null          # "AL" düğmesiyle alınabilecek silah
+var yakin = null          # "AL" düğmesiyle alınabilecek silah ya da kıyafet
+var ganimet = null        # yanında durulan rakip çantası
 var kutu: Node3D
 var kutu_alindi := false
 var bombalar: Array = []
@@ -39,13 +40,34 @@ func _kutu(ust: Node3D, b: Vector3, yer: Vector3, mat: Material) -> MeshInstance
 	m.size = b
 	return _mesh(ust, m, yer, mat)
 
-func birak(tur: String, yer: Vector3) -> void:
+const KIYAFET_AD := {"sporcu": "Sporcu kıyafeti", "sivil": "Sivil kıyafet", "gece": "Gece kıyafeti", "spor": "Spor ayakkabı", "eldiven": "Taktik eldiven"}
+
+## "kask" gibi genel adları seviyeli hale getirir
+func seviyeli(t: String) -> String:
+	if t in ["kask", "yelek", "canta"]:
+		var r := randf()
+		return t + ("1" if r < 0.55 else ("2" if r < 0.88 else "3"))
+	if t == "kiyafet":
+		return "g_" + ["sporcu", "sivil", "gece", "spor", "eldiven"].pick_random()
+	return t
+
+func ad_ver(t: String) -> String:
+	if oyun.SILAH.has(t):
+		return oyun.SILAH[t][0]
+	if t.begins_with("g_"):
+		return KIYAFET_AD[t.substr(2)]
+	for k in [["kask", "Kask"], ["yelek", "Çelik yelek"], ["canta", "Çanta"]]:
+		if t.begins_with(k[0]):
+			return "%s Sv.%s" % [k[1], t.right(1)]
+	return {"can": "Sağlık paketi", "mermi": "Mermi", "bomba": "El bombası"}.get(t, t)
+
+func birak(tur: String, yer: Vector3, icerik := []) -> void:
 	var n := Node3D.new()
 	add_child(n)
-	n.position = Vector3(yer.x, 0, yer.z)
+	n.position = yer
 	n.rotation.y = randf() * TAU
 	var silah: bool = oyun.SILAH.has(tur)
-	var renk: Color = RENK["silah" if silah else tur]
+	var renk: Color = RENK["silah"] if silah else RENK.get(tur, RENK.zirh)
 	if silah:
 		var mi := MeshInstance3D.new()
 		mi.mesh = oyun.silah_mesh[tur]
@@ -61,10 +83,23 @@ func birak(tur: String, yer: Vector3) -> void:
 		_kutu(n, Vector3(0.4, 0.22, 0.22), Vector3(0, 0.12, 0), _mt(Color(0.24, 0.29, 0.16), 0, 0.5))
 		for i in 3:
 			_kutu(n, Vector3(0.05, 0.11, 0.05), Vector3(-0.1 + i * 0.1, 0.29, 0), _mt(Color(0.85, 0.65, 0.25), 0, 0.9))
-	elif tur == "zirh":
-		_kutu(n, Vector3(0.44, 0.5, 0.14), Vector3(0, 0.09, 0), _mt(Color(0.16, 0.2, 0.14))).rotation.x = PI / 2
+	elif tur.begins_with("kask"):
+		var s := SphereMesh.new()
+		s.radius = 0.17
+		s.height = 0.17
+		s.is_hemisphere = true
+		_mesh(n, s, Vector3(0, 0.02, 0), _mt(_sev_renk(tur), 0, 0.3))
+	elif tur.begins_with("yelek"):
+		_kutu(n, Vector3(0.44, 0.14, 0.5), Vector3(0, 0.09, 0), _mt(_sev_renk(tur)))
 		for x in [-0.13, 0.0, 0.13]:
 			_kutu(n, Vector3(0.11, 0.09, 0.14), Vector3(x, 0.19, 0.05), _mt(Color(0.11, 0.14, 0.1)))
+	elif tur.begins_with("canta") or tur == "ganimet":
+		_kutu(n, Vector3(0.34, 0.4, 0.2), Vector3(0, 0.2, 0), _mt(Color(0.45, 0.12, 0.1) if tur == "ganimet" else _sev_renk(tur)))
+		_kutu(n, Vector3(0.24, 0.18, 0.07), Vector3(0, 0.14, 0.13), _mt(Color(0.1, 0.1, 0.09)))
+		if tur == "ganimet":
+			renk = Color(1.0, 0.45, 0.15)
+	elif tur.begins_with("g_"):
+		_kutu(n, Vector3(0.42, 0.11, 0.34), Vector3(0, 0.07, 0), _mt({"sporcu": Color(0.75, 0.08, 0.1), "sivil": Color(0.12, 0.22, 0.4), "gece": Color(0.05, 0.05, 0.06), "spor": Color(0.9, 0.9, 0.92), "eldiven": Color(0.07, 0.07, 0.08)}[tur.substr(2)]))
 	else:
 		var s := SphereMesh.new()
 		s.radius = 0.11
@@ -78,14 +113,17 @@ func birak(tur: String, yer: Vector3) -> void:
 	var h := _mesh(n, t, Vector3(0, 0.02, 0), _mt(renk, 1.6))
 	h.scale.y = 0.25
 	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	liste.append({"n": n, "tur": tur})
+	liste.append({"n": n, "tur": tur, "icerik": icerik.duplicate()})
+
+func _sev_renk(t: String) -> Color:
+	return {"1": Color(0.15, 0.32, 0.55), "2": Color(0.3, 0.35, 0.2), "3": Color(0.07, 0.07, 0.08)}.get(t.right(1), Color(0.3, 0.3, 0.3))
 
 func kur() -> void:
-	var turler := ["rifle", "rifle", "rifle", "lmg", "sniper", "pompa", "av", "pistol"]
-	for i in 34:
+	var turler := ["rifle", "rifle", "rifle", "lmg", "sniper", "pompa", "av", "pistol", "haydar"]
+	for i in 36:
 		birak(turler[i % turler.size()], oyun._bos_yer(Vector3.ZERO, 0, 190))
-	for i in 48:
-		birak(["can", "mermi", "zirh", "bomba"][i % 4], oyun._bos_yer(Vector3.ZERO, 0, 200))
+	for i in 70:
+		birak(seviyeli(["can", "mermi", "yelek", "bomba", "kask", "canta", "kiyafet"][i % 7]), oyun._bos_yer(Vector3.ZERO, 0, 200))
 	merkez = oyun._bos_yer(Vector3.ZERO, 0, 60)
 	var c := CylinderMesh.new()
 	c.top_radius = 1.0
@@ -104,8 +142,8 @@ func kur() -> void:
 
 ## inilen yerin çevresine hemen görünecek silah ve malzeme
 func inis(p: Vector3) -> void:
-	for t in ["rifle", "sniper", "lmg", "pompa", "can", "zirh", "mermi", "bomba"]:
-		birak(t, oyun._bos_yer(p, 4, 14))
+	for t in ["rifle", "sniper", "pompa", "can", "kask1", "yelek1", "canta2", "mermi", "bomba", "haydar"]:
+		birak(t, oyun._bos_yer(Vector3(p.x, 0, p.z), 4, 14))
 
 func _ucak_kur() -> void:
 	ucaklar = Node3D.new()
@@ -200,15 +238,74 @@ func _patla(p: Vector3) -> void:
 	if u2 < 6.0:
 		oyun.yarala(60.0 * (1.0 - u2 / 7.0))
 
+## tek bir eşyayı kuşanır; döndürür: alınabildi mi
+func tak(t: String, yer: Vector3) -> bool:
+	if oyun.SILAH.has(t):
+		if t == "haydar":
+			if oyun.sopa:
+				return false
+			oyun.sopa = true
+			oyun.bilgi("Haydar alındı")
+			return true
+		var eski: String = oyun.silah_turu()
+		if t == eski:
+			oyun.yedek = mini(oyun.yedek + oyun.SILAH[t][3], oyun.yedek_siniri())
+			oyun.bilgi("Mermi alındı")
+			return true
+		oyun.silah_al(t)
+		if eski != "pistol":
+			birak(eski, yer + Vector3(0.9, 0, 0.4))
+		return true
+	if t.begins_with("g_"):
+		oyun.kiyafet_al(t.substr(2))
+		return true
+	for k in ["kask", "yelek", "canta"]:
+		if t.begins_with(k):
+			return oyun.kusan(k, int(t.right(1)))
+	if t == "can":
+		if oyun.med >= oyun.tasima_siniri():
+			return false
+		oyun.med += 1
+	elif t == "bomba":
+		if oyun.bomba >= oyun.tasima_siniri():
+			return false
+		oyun.bomba += 1
+	else:
+		if oyun.yedek >= oyun.yedek_siniri():
+			return false
+		oyun.yedek = mini(oyun.yedek + oyun.SILAH[oyun.silah_turu()][3] * 2, oyun.yedek_siniri())
+	oyun.bilgi(ad_ver(t) + " alındı")
+	return true
+
+## "AL" düğmesi (silah ve kıyafet)
 func al(e: Dictionary) -> void:
-	var eski: String = oyun.ben.tur
 	var yer: Vector3 = e.n.position
-	oyun.silah_al(e.tur)
+	var t: String = e.tur
 	liste.erase(e)
 	e.n.queue_free()
-	if eski != "pistol":
-		birak(eski, yer + Vector3(0.9, 0, 0.4))
 	yakin = null
+	tak(t, yer)
+
+## rakibin çantasından i. eşya (-1: işe yarayanların hepsi)
+func ganimet_al(i: int) -> void:
+	var e = ganimet
+	if e == null:
+		return
+	var yer: Vector3 = e.n.position
+	if i >= 0:
+		if i < e.icerik.size() and tak(e.icerik[i], yer):
+			e.icerik.remove_at(i)
+	else:
+		for t in e.icerik.duplicate():
+			# hepsini alırken eldeki silah ve kıyafet değişmez
+			if (oyun.SILAH.has(t) and t != "haydar" and t != oyun.silah_turu()) or t.begins_with("g_"):
+				continue
+			if tak(t, yer):
+				e.icerik.erase(t)
+	if e.icerik.is_empty():
+		liste.erase(e)
+		e.n.queue_free()
+		ganimet = null
 
 func guncelle(dt: float) -> void:
 	sure += dt
@@ -219,42 +316,30 @@ func guncelle(dt: float) -> void:
 		oyun.can -= 3.0 * dt
 		oyun.hasar = maxf(oyun.hasar, 0.08)
 	yakin = null
+	ganimet = null
 	for e in liste.duplicate():
 		var n: Node3D = e.n
 		var u := Vector2(n.position.x - poz.x, n.position.z - poz.z).length()
 		n.visible = u < 70
-		if u > 1.5:
+		if u > 1.5 or absf(n.position.y - poz.y) > 1.4:
 			continue
-		if oyun.SILAH.has(e.tur):
-			if e.tur == oyun.ben.tur:
-				oyun.yedek += oyun.SILAH[e.tur][3]
-				oyun.bilgi("Mermi alındı")
-			elif oyun.ben.tur == "pistol":
-				al(e)
-				continue
-			else:
+		var t: String = e.tur
+		if t == "ganimet":
+			ganimet = e
+			continue
+		if oyun.SILAH.has(t) and t != "haydar":
+			if t != oyun.silah_turu() and oyun.silah_turu() != "pistol":
 				yakin = e
 				continue
-		elif e.tur == "can":
-			if oyun.med >= 5:
-				continue
-			oyun.med += 1
-			oyun.bilgi("Sağlık paketi alındı")
-		elif e.tur == "zirh":
-			if oyun.zirh >= 100:
-				continue
-			oyun.zirh = minf(100.0, oyun.zirh + 50.0)
-			oyun.bilgi("Zırh alındı")
-		elif e.tur == "bomba":
-			if oyun.bomba >= 5:
-				continue
-			oyun.bomba += 1
-			oyun.bilgi("El bombası alındı")
-		else:
-			oyun.yedek += oyun.SILAH[oyun.ben.tur][3] * 2
-			oyun.bilgi("Mermi alındı")
+		elif t.begins_with("g_"):
+			yakin = e
+			continue
+		# geri kalanı yürürken kendiliğinden alınır (daha iyisiyse)
 		liste.erase(e)
-		n.queue_free()
+		if tak(t, n.position):
+			n.queue_free()
+		else:
+			liste.append(e)
 	if kutu == null and sure > 40.0:
 		_yardim()
 	if kutu and not kutu_alindi:
@@ -263,24 +348,27 @@ func guncelle(dt: float) -> void:
 		if kutu.position.y <= 0.0 and Vector2(kutu.position.x - poz.x, kutu.position.z - poz.z).length() < 2.2:
 			kutu_alindi = true
 			kutu.visible = false
-			oyun.silah_al("sniper" if oyun.ben.tur != "sniper" else "lmg")
-			oyun.zirh = 100.0
-			oyun.med += 2
-			oyun.bomba += 2
-			oyun.bilgi("Paket alındı: güçlü silah ve tam zırh")
+			oyun.silah_al("sniper" if oyun.silah_turu() != "sniper" else "lmg")
+			for k in ["kask", "yelek", "canta"]:
+				oyun.kusan(k, 3)
+			oyun.med = oyun.tasima_siniri()
+			oyun.bomba = oyun.tasima_siniri()
+			oyun.bilgi("Paket alındı: güçlü silah ve 3. seviye teçhizat")
 	for b in bombalar.duplicate():
 		b.t -= dt
 		b.v.y -= 14.0 * dt
 		var n: Node3D = b.n
 		var p: Vector3 = n.position + b.v * dt
 		var k: int = oyun._k(p.x, p.z)
-		if k >= 0 and oyun.solid[k] and not oyun.su[k] and p.y < 7.0:
+		if k >= 0 and oyun.kat.engel(p, oyun.ust_bina()):
 			b.v.x *= -0.35
 			b.v.z *= -0.35
 		else:
 			n.position = p
-		if n.position.y < 0.11:
-			n.position.y = 0.11
+		var zemin: float = oyun.kat.yukseklik(n.position.x, n.position.z)
+		zemin = zemin if n.position.y > zemin - 0.5 else 0.0
+		if n.position.y < zemin + 0.11:
+			n.position.y = zemin + 0.11
 			b.v = Vector3(b.v.x * 0.6, -b.v.y * 0.35, b.v.z * 0.6)
 		if b.t <= 0:
 			bombalar.erase(b)
