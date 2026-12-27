@@ -19,7 +19,7 @@ static func kur(oyun: Node3D, kat: Kat) -> Array[ShaderMaterial]:
 		var panjurlu := rast.randf() < 0.3
 		var h := kat.boy[b]
 		var katlar := int(round((h - 0.6) / 3.1))
-		var hucre := Vector2i(floori(p[0].x / 60.0), floori(p[0].y / 60.0))
+		var hucre := Vector2i(floori(p[0].x / 40.0), floori(p[0].y / 40.0))
 		if not hucreler.has(hucre):
 			hucreler[hucre] = []
 		var liste: Array = hucreler[hucre]
@@ -52,17 +52,14 @@ static func kur(oyun: Node3D, kat: Kat) -> Array[ShaderMaterial]:
 				for k in range(1, katlar):
 					var z := k * 3.1
 					ekle.call(u, z + 0.82, 0.1, Vector3(1.44, 0.11, 0.22), tas)   # denizlik
-					ekle.call(u, z + 2.55, 0.06, Vector3(1.4, 0.16, 0.14), tas)   # lento
-					for x in [-0.66, 0.66]:
-						ekle.call(u + x, z + 1.67, 0.04, Vector3(0.09, 1.62, 0.09), Color(0.9, 0.89, 0.85))
 					if panjurlu:
 						for x in [-0.95, 0.95]:
 							ekle.call(u + x, z + 1.67, 0.05, Vector3(0.46, 1.56, 0.07), panjur)
 					var r := rast.randf()
-					if r < 0.1:
+					if r < 0.08:
 						ekle.call(u + 0.2, z + 0.42, 0.2, Vector3(0.82, 0.5, 0.32), Color(0.86, 0.87, 0.86))
 						ekle.call(u + 0.05, z + 0.42, 0.37, Vector3(0.36, 0.36, 0.03), Color(0.25, 0.27, 0.29))
-					elif r < 0.17:
+					elif r < 0.12:
 						ekle.call(u, z + 0.72, 0.42, Vector3(1.5, 0.025, 0.025), Color(0.3, 0.3, 0.3))
 						var x := -0.6
 						while x < 0.55:
@@ -80,7 +77,7 @@ static func kur(oyun: Node3D, kat: Kat) -> Array[ShaderMaterial]:
 		mm.mesh = kutu
 		mm.instance_count = liste.size()
 		# görünürlük uzaklığı hücre merkezinden ölçülsün
-		var merkez := Vector3((c.x + 0.5) * 60.0, 0, (c.y + 0.5) * 60.0)
+		var merkez := Vector3((c.x + 0.5) * 40.0, 0, (c.y + 0.5) * 40.0)
 		for i in liste.size():
 			var t: Transform3D = liste[i][0]
 			t.origin -= merkez
@@ -89,7 +86,7 @@ static func kur(oyun: Node3D, kat: Kat) -> Array[ShaderMaterial]:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.position = merkez
-		mi.visibility_range_end = 120.0
+		mi.visibility_range_end = 75.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		oyun.add_child(mi)
 	return [mat]
