@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://jmld3g5hlcwe"
-path="res://.godot/imported/motor.wav-7691e629ba501ce01f40e8388916fbea.sample"
+uid="uid://dv62o7s42kep5"
+path="res://.godot/imported/pervane.wav-add062dacf751d68bd16b8a66218170e.sample"
 
 [deps]
 
-source_file="res://ses/motor.wav"
-dest_files=["res://.godot/imported/motor.wav-7691e629ba501ce01f40e8388916fbea.sample"]
+source_file="res://ses/pervane.wav"
+dest_files=["res://.godot/imported/pervane.wav-add062dacf751d68bd16b8a66218170e.sample"]
 
 [params]
 

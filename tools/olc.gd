@@ -24,7 +24,18 @@ func _init():
 			var n: int = bs.size() / vs.size()
 			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 			if "head" in mi.mesh.surface_get_material(s).resource_name:
+				# alındaki gözlük ve kep kafanın ölçüsüne sayılmaz
+				var b_ := a.duplicate()
+				var u2 := PackedVector2Array()
 				for q in vs:
+					u2.append(Vector2(q.x, q.z))
+				b_[Mesh.ARRAY_TEX_UV2] = u2
+				Gorunum._baslik_sil(b_)
+				var kalan := {}
+				for i in b_[Mesh.ARRAY_INDEX]:
+					kalan[i] = true
+				for i in kalan:
+					var q: Vector3 = vs[i]
 					bas.append([snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001)])
 			for i in ix.size():
 				var q: Vector3 = vs[ix[i]]

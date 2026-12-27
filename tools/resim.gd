@@ -24,6 +24,7 @@ func calis() -> void:
 	for ad in Profil.URUN:
 		d.bolum = Profil.URUN[ad][3]
 		d.secili = ad
+		vit.yaklas = 1.02 if d.bolum == "kombin" else 0.8
 		d._vitrin()
 		for i in 4:
 			await process_frame

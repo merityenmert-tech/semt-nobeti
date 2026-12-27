@@ -4,6 +4,34 @@ import sys, os
 kaynak = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'techizat.py')).read()
 exec(kaynak[:kaynak.index('for no in range(8):')])
 
+def doku_resmi(tur, renk):
+    """kumaş, örgü, tüvit, hasır ve deri yüzeyi: renk üstüne ince doku"""
+    import numpy as np
+    N = 128
+    rng = np.random.default_rng(sum(renk) + len(tur))
+    y, x = np.mgrid[0:N, 0:N]
+    if tur == 'orgu':
+        t = 0.82 + 0.3*np.abs(np.sin((x + 3*np.abs((y % 8) - 4))*math.pi/8))*(0.6 + 0.4*np.sin(y*math.pi/4)**2)
+    elif tur == 'hasir':
+        kare = ((x//8 + y//8) % 2).astype(bool)
+        t = np.where(kare, 0.75 + 0.35*np.sin((x % 8 + 0.5)*math.pi/8), 0.75 + 0.35*np.sin((y % 8 + 0.5)*math.pi/8))
+    elif tur == 'tuvit':
+        t = 1.0 + 0.55*(rng.random((N, N)) - 0.5) + 0.14*np.sin((x + y)*math.pi/4)
+    elif tur == 'dimi':
+        t = 0.93 + 0.11*np.sin((x + y)*math.pi/2) + 0.1*(rng.random((N, N)) - 0.5)
+    else:  # deri
+        k = rng.random((32, 32)).repeat(4, 0).repeat(4, 1)
+        t = 0.9 + 0.14*k + 0.08*(rng.random((N, N)) - 0.5)
+    rgb = np.clip(np.array(renk, np.float32)[None, None]/255*t[..., None], 0, 1)
+    im = bpy.data.images.new('%s_%d_%d_%d' % ((tur,) + renk), N, N, alpha=False)
+    a = np.ones((N, N, 4), np.float32)
+    a[..., :3] = rgb
+    im.pixels.foreach_set(a.ravel())
+    im.pack()
+    return im
+
+DOKU = {'yun': 'orgu', 'yun2': 'orgu', 'pon': 'orgu', 'tuvit': 'tuvit', 'hasir': 'hasir', 'kumas': 'dimi', 'ust': 'dimi', 'deri': 'deri', 'suet': 'deri', 'kosele': 'deri'}
+
 def duz(ad, renk, puruz=0.8, metal=0.0):
     k = (ad, renk, puruz, metal)
     if k not in mats:
@@ -13,6 +41,13 @@ def duz(ad, renk, puruz=0.8, metal=0.0):
         b.inputs['Base Color'].default_value = srgb(*renk)
         b.inputs['Roughness'].default_value = puruz
         b.inputs['Metallic'].default_value = metal
+        if ad in DOKU:
+            n = m.node_tree.nodes.new('ShaderNodeTexImage')
+            n.image = doku_resmi(DOKU[ad], renk)
+            m.node_tree.links.new(n.outputs['Color'], b.inputs['Base Color'])
+        if ad == 'cam':
+            b.inputs['Alpha'].default_value = 0.72
+            m.surface_render_method = 'BLENDED'
         mats[k] = (m, renk, None)
     return mats[k]
 
@@ -216,34 +251,34 @@ def siper(ad, g, taban, z, uz, malz, acik=1.0, egim=-0.012):
 def kep(g, renk):
     k = duz('kumas', renk, 0.85)
     z0 = g.ust - 0.082
-    t = kubbe('kafa_kep', g, z0, [(0.0, 1.0, 0.009), (0.035, 0.98, 0.012), (0.066, 0.84, 0.012), (0.088, 0.5, 0.01)], k, egik=0.008)
+    t = kubbe('kafa_kep', g, z0, [(0.0, 1.0, 0.005), (0.022, 0.99, 0.006), (0.044, 0.92, 0.006), (0.062, 0.79, 0.005), (0.076, 0.59, 0.004), (0.084, 0.33, 0.002)], k, egik=0.008)
     siper('kafa_siper', g, t, z0 + 0.012 - OTUR, 0.075, k)
-    silindir('kafa_dugme', (0, g.cy, z0 + 0.09), (0, g.cy, z0 + 0.102), 0.01, k)
+    silindir('kafa_dugme', (0, g.cy, z0 + 0.079), (0, g.cy, z0 + 0.09), 0.009, k)
 
 def kasket(g):
     k = duz('tuvit', (84, 76, 66), 0.98)
     z0 = g.ust - 0.075
-    t = kubbe('kafa_kasket', g, z0, [(0.0, 1.0, 0.008), (0.028, 1.09, 0.012), (0.05, 1.05, 0.012), (0.064, 0.7, 0.012)], k, egik=-0.008)
+    t = kubbe('kafa_kasket', g, z0, [(0.0, 1.0, 0.006), (0.026, 1.05, 0.009), (0.052, 1.0, 0.009), (0.07, 0.86, 0.008), (0.081, 0.6, 0.006), (0.086, 0.3, 0.004)], k, egik=-0.012)
     siper('kafa_siper', g, t, z0 + 0.012 - OTUR, 0.045, k, 0.85, -0.01)
 
 def kis_beresi(g):
     k = duz('yun', (150, 26, 34), 1.0)
     z0 = g.ust - 0.088
-    kubbe('kafa_bere', g, z0, [(0.0, 1.0, 0.012), (0.04, 1.0, 0.016), (0.075, 0.9, 0.016), (0.103, 0.65, 0.014), (0.122, 0.3, 0.012)], k)
+    kubbe('kafa_bere', g, z0, [(0.0, 1.0, 0.007), (0.028, 0.99, 0.009), (0.052, 0.93, 0.008), (0.073, 0.81, 0.007), (0.09, 0.61, 0.006), (0.101, 0.35, 0.004)], k)
     n = 40
     taban = [g.yaricap(g.kafa, z0 + 0.012, 2*math.pi*j/n, cy=g.cy, dz=0.025) for j in range(n)]
     for i, dz in enumerate((0.004, 0.022)):
-        boru('kafa_kivrim%d' % i, [(math.sin(2*math.pi*(j % n)/n)*(taban[j % n] + 0.015), g.cy - math.cos(2*math.pi*(j % n)/n)*(taban[j % n] + 0.015), z0 + dz) for j in range(0, n + 1, 2)], 0.012, k)
-    silindir('kafa_ponpon', (0, g.cy, z0 + 0.12), (0, g.cy, z0 + 0.17), 0.033, duz('pon', (238, 236, 230), 1.0), 0.018)
+        boru('kafa_kivrim%d' % i, [(math.sin(2*math.pi*(j % n)/n)*(taban[j % n] + 0.008), g.cy - math.cos(2*math.pi*(j % n)/n)*(taban[j % n] + 0.008), z0 - OTUR + 0.006 + dz) for j in range(0, n + 1, 2)], 0.007, k)
+    silindir('kafa_ponpon', (0, g.cy, z0 + 0.092), (0, g.cy, z0 + 0.132), 0.024, duz('pon', (238, 236, 230), 1.0), 0.018)
 
 def hasir(g):
     k = duz('hasir', (214, 180, 112), 0.95)
     z0 = g.ust - 0.068
-    t = kubbe('kafa_hasir', g, z0, [(0.0, 1.0, 0.012), (0.04, 0.96, 0.012), (0.075, 0.84, 0.012), (0.09, 0.55, 0.01)], k)
+    t = kubbe('kafa_hasir', g, z0, [(0.0, 1.0, 0.007), (0.03, 0.97, 0.007), (0.052, 0.89, 0.006), (0.068, 0.72, 0.005), (0.076, 0.42, 0.003)], k)
     n = len(t)
     bm = bmesh.new()
     V = []
-    for pay, dz in ((0.01, 0.008), (0.05, -0.002), (0.095, -0.004), (0.11, 0.006)):
+    for pay, dz in ((0.006, 0.01), (0.035, 0.0), (0.066, -0.002), (0.08, 0.008)):
         V.append([bm.verts.new((math.sin(2*math.pi*j/n)*(t[j] + pay), g.cy - math.cos(2*math.pi*j/n)*(t[j] + pay), z0 - OTUR + dz)) for j in range(n)])
     for a, b in zip(V, V[1:]):
         for j in range(n):
@@ -262,28 +297,49 @@ def gozluk(g):
     if p:
         y = min(p.y - 0.022, g.on - 0.004)
     for x in (-1, 1):
-        orta = (x*0.034, y, z)
-        silindir('kafa_cam%d' % x, (orta[0], y, z), (orta[0], y + 0.003, z), 0.02, cam, kenar=24)
-        boru('kafa_halka%d' % x, [(orta[0] + math.sin(a)*0.022, y, z + math.cos(a)*0.02) for a in aralik(0, 2*math.pi, 13)], 0.0022, c)
-        boru('kafa_sap%d' % x, [(x*0.058, y, z + 0.008), (x*(g.en + 0.006), g.cy - 0.03, z + 0.008), (x*(g.en + 0.006), g.cy + 0.012, z - 0.012)], 0.0022, c)
+        cevre = []
+        for i in range(20):
+            a = 2*math.pi*i/20
+            cx, cz = math.cos(a)*x, math.sin(a)
+            # üstü düz, altı dışa doğru sarkık damla
+            px = x*0.033 + math.cos(a)*x*0.025
+            pz = z + math.sin(a)*(0.012 if cz > 0 else 0.022 + 0.004*max(cx, 0))
+            cevre.append((px, y + 0.006*max(cx, 0)**2, pz))
+        bm = bmesh.new()
+        V = [bm.verts.new((q[0], q[1], q[2])) for q in cevre]
+        bm.faces.new(V)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        nesne('kafa_cam%d' % x, bm, cam)
+        boru('kafa_halka%d' % x, cevre + cevre[:1], 0.0014, c)
+        boru('kafa_sap%d' % x, [(x*0.058, y + 0.006, z + 0.008), (x*(g.en + 0.006), g.cy - 0.03, z + 0.008), (x*(g.en + 0.006), g.cy + 0.012, z - 0.012)], 0.0018, c)
     boru('kafa_kopru', [(-0.01, y, z + 0.008), (0, y - 0.004, z + 0.012), (0.01, y, z + 0.008)], 0.0022, c)
 
 def atki(g):
-    k = duz('yun', (178, 30, 40), 1.0)
-    b = duz('yun2', (232, 226, 210), 1.0)
-    for i, (z, pay) in enumerate(((1.492, 0.014), (1.522, 0.008))):
-        n = 24
+    k = duz('yun', (150, 34, 40), 1.0)
+    b = duz('yun2', (214, 206, 188), 1.0)
+    n = 24
+    for i, (z, pay, r) in enumerate(((1.478, 0.012, 0.019), (1.500, 0.008, 0.02), (1.522, 0.003, 0.016))):
         P = []
         for j in range(n + 1):
             a = 2*math.pi*(j % n)/n
-            r = g.yaricap(g.hepsi, z, a, cy=-0.012, dz=0.02, yedek=0.07)
-            r = min(r, 0.078) + pay
-            P.append((math.sin(a)*r, -0.012 - math.cos(a)*r, z - 0.012*math.cos(a)))
-        boru('gogus_sargi%d' % i, P, 0.024, k)
-    x = 0.04
-    pts = [(x, g.onu(z, x) - 0.022, z) for z in (1.47, 1.38, 1.29, 1.2)]
-    for i, (a, c) in enumerate(zip(pts, pts[1:])):
-        boru('gogus_uc%d' % i, [a, c], 0.02, k if i != 1 else b)
+            u = min(g.yaricap(g.hepsi, z, a, cy=-0.012, dz=0.02, yedek=0.065), 0.072) + pay
+            P.append((math.sin(a)*u, -0.012 - math.cos(a)*u, z - 0.016*math.cos(a) + 0.004*math.sin(3*a + i*2)))
+        boru('gogus_sargi%d' % i, P, r, k)
+    for x, boy, egik in ((0.028, 0.24, 0.02), (0.064, 0.17, 0.09)):
+        zs = [1.47 - boy*i/4 for i in range(5)]
+        orta = [Vector((x + egik*i/4*0.3, min(g.onu(z, x), g.onu(z, x + 0.03)) - 0.014 - 0.002*(x < 0.05), z)) for i, z in enumerate(zs)]
+        bm = bmesh.new()
+        V = [[bm.verts.new((q.x + dx, q.y, q.z)) for dx in (-0.028, -0.014, 0, 0.014, 0.028)] for q in orta]
+        for p, q in zip(V, V[1:]):
+            for j in range(4):
+                bm.faces.new((p[j], q[j], q[j+1], p[j+1]))
+        bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=0.007)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        nesne('gogus_uc%d' % int(x*1000), bm, k)
+        alt = orta[-1]
+        for j in range(9):
+            sx = alt.x - 0.026 + j*0.0065
+            silindir('gogus_sacak%d_%d' % (int(x*1000), j), (sx, alt.y, alt.z + 0.004), (sx, alt.y, alt.z - 0.03), 0.0022, k, 0.0012, 6)
 
 AKSESUAR = {'kep': lambda g: kep(g, (30, 50, 96)), 'kasket': kasket, 'bere': kis_beresi, 'hasir': hasir, 'gozluk': gozluk, 'atki': atki}
 
@@ -302,7 +358,20 @@ def temiz():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats.clear()
 
+def uv_ver():
+    """kutu izdüşümü: doku her parçada aynı sıklıkta görünür"""
+    for o in bpy.context.scene.collection.objects:
+        me = o.data
+        uv = me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name='UVMap')
+        for p in me.polygons:
+            e = max(range(3), key=lambda i: abs(p.normal[i]))
+            a, b = [i for i in range(3) if i != e]
+            for li in p.loop_indices:
+                v = me.vertices[me.loops[li].vertex_index].co
+                uv.data[li].uv = (v[a]*14, v[b]*14)
+
 def tek_ag(yol_, ad):
+    uv_ver()
     l = list(bpy.context.scene.collection.objects)
     for o in l:
         o.select_set(True)
@@ -320,6 +389,7 @@ for no in range(8):
     for ad, yap in AKSESUAR.items():
         temiz()
         yap(basli(OLCU['av%d' % no]))
+        uv_ver()
         bitir('%s/%s_%d.glb' % (cikti, ad, no))
     b = basli(OLCU['av%d' % no])
     print('TAMAM', no, round(b.ust, 3), round(b.en, 3), round(Govde(OLCU['av%d' % no]).ust, 3))

@@ -121,6 +121,7 @@ render_mode cull_disabled;
 uniform sampler2D doku:source_color,filter_linear_mipmap_anisotropic;
 uniform sampler2D kabartma:hint_normal;
 uniform vec3 ten; uniform vec4 sac:source_color; uniform vec4 goz:source_color; uniform float uzun;
+uniform vec4 yaka:source_color; uniform float yaka_boy;
 void fragment(){
 	vec3 t=texture(doku,UV).rgb;
 	float l=dot(t,vec3(.33));
@@ -139,6 +140,8 @@ void fragment(){
 		float m=(1.-smoothstep(.015,.019,d))*smoothstep(.004,.007,d)*goz.a;
 		c=mix(c,goz.rgb*(.5+l*2.2),m);
 	}
+	// sivil giyinince askerin siyah atlet yakası boyun rengine döner
+	if(yaka.a>.5 && UV2.y<yaka_boy && l<.07) c=yaka.rgb;
 	ALBEDO=c;
 	NORMAL_MAP=texture(kabartma,UV).rgb;
 	ROUGHNESS=.68;
@@ -207,10 +210,10 @@ static func ag(no: int, mi: MeshInstance3D, iskelet: Skeleton3D) -> ArrayMesh:
 	return yeni
 
 ## sivil giysi için ağ: asker cepleri ve botlara sokulan paça bol kıvrımı düzlenir
-static func sade(no: int, ust_: bool, alt_: bool, diz: Vector3, bilek: Vector3, bel: float) -> ArrayMesh:
-	if not ust_ and not alt_:
+static func sade(no: int, ust_: bool, alt_: bool, diz: Vector3, bilek: Vector3, bel: float, sapka := false) -> ArrayMesh:
+	if not ust_ and not alt_ and not sapka:
 		return aglar[no]
-	var anahtar := "%d%d%d" % [no, int(ust_), int(alt_)]
+	var anahtar := "%d%d%d%d" % [no, int(ust_), int(alt_), int(sapka)]
 	if sadeler.has(anahtar):
 		return sadeler[anahtar]
 	var eski: ArrayMesh = aglar[no]
@@ -218,6 +221,8 @@ static func sade(no: int, ust_: bool, alt_: bool, diz: Vector3, bilek: Vector3, 
 	for s in eski.get_surface_count():
 		var a := eski.surface_get_arrays(s)
 		var n: int = a[Mesh.ARRAY_VERTEX].size()
+		if (ust_ or sapka) and "head" in eski.surface_get_material(s).resource_name:
+			_baslik_sil(a)
 		if "body" in eski.surface_get_material(s).resource_name:
 			if ust_:
 				_govde_duzle(a, bel)
@@ -227,6 +232,48 @@ static func sade(no: int, ust_: bool, alt_: bool, diz: Vector3, bilek: Vector3, 
 		yeni.surface_set_material(s, eski.surface_get_material(s))
 	sadeler[anahtar] = yeni
 	return yeni
+
+## sivil kıyafette alındaki askeri gözlük ve kep (kafadan ayrı, tepedeki parçalar) çıkar
+static func _baslik_sil(a: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var sira: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var yer_: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+	var ata := {}
+	var kok := PackedInt32Array()
+	for i in v.size():
+		var k := v[i].snapped(Vector3.ONE * 0.0005)
+		if not ata.has(k):
+			ata[k] = i
+		kok.append(ata[k])
+	var par := PackedInt32Array(range(v.size()))
+	var bul := func(x: int) -> int:
+		while par[x] != x:
+			x = par[x]
+		return x
+	for t in range(0, sira.size(), 3):
+		for e in [1, 2]:
+			var p: int = bul.call(kok[sira[t]])
+			var q: int = bul.call(kok[sira[t + e]])
+			if p != q:
+				par[p] = q
+	var sayi := {}
+	var tepe := {}
+	var boy := 0.0
+	for i in v.size():
+		var r: int = bul.call(kok[i])
+		sayi[r] = sayi.get(r, 0) + 1
+		tepe[r] = maxf(tepe.get(r, 0.0), yer_[i].y)
+		boy = maxf(boy, yer_[i].y)
+	var ana: int = sayi.keys()[0]
+	for r in sayi:
+		if sayi[r] > sayi[ana]:
+			ana = r
+	var yeni := PackedInt32Array()
+	for t in range(0, sira.size(), 3):
+		var r: int = bul.call(kok[sira[t]])
+		if r == ana or sayi[r] < 100 or tepe[r] < boy - 0.08:
+			yeni.append_array(sira.slice(t, t + 3))
+	a[Mesh.ARRAY_INDEX] = yeni
 
 ## gövde, yükseklik ve açıya göre yumuşatılmış tek bir yüzeye oturtulur (üst üste katmanlar aynı renktir)
 static func _govde_duzle(a: Array, bel: float) -> void:
@@ -365,3 +412,118 @@ static func giydir(m: ShaderMaterial, v: Dictionary, bel: float) -> void:
 	p.call("sivil", 1.0 if v.ust != "uniforma_ust" or v.alt != "uniforma_alt" else 0.0)
 	p.call("ayaksiz", 1.0 if v.ayakkabi != "bot" else 0.0)
 	p.call("el_renk", Profil.URUN[v.eldiven][5].renk if v.eldiven != "yok" else yok)
+
+static var siviller := {}
+
+const SIVIL_GOLGE := """shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D doku:source_color,filter_linear_mipmap_anisotropic;
+uniform sampler2D kabartma:hint_normal;
+uniform vec4 kaynak:source_color; uniform vec4 hedef:source_color; uniform float esik=.11;
+// COLOR: r = el (hep ten), g = kol/baldır/boyun (rengi tene benziyorsa ten)
+void fragment(){
+	vec3 t=texture(doku,UV).rgb;
+	float m=max(step(.5,COLOR.r), step(.5,COLOR.g)*(1.-smoothstep(esik,esik*1.8,distance(sqrt(t),sqrt(kaynak.rgb)))));
+	ALBEDO=mix(t,clamp(t*hedef.rgb/max(kaynak.rgb,vec3(.02)),0.,1.),m);
+	NORMAL_MAP=texture(kabartma,UV).rgb;
+	ROUGHNESS=.85;
+}
+"""
+static var _sivil: Shader
+
+## sivil modelin yalnız giyimli gövdesi: [ağ, bağlama]; ayaksiz: başka ayakkabı giyilince kendi ayakkabısı çıkar
+static func sivil_ag(kimlik: String, ayaksiz: bool) -> Array:
+	var anahtar := "%s%d" % [kimlik, int(ayaksiz)]
+	if siviller.has(anahtar):
+		return siviller[anahtar]
+	var s: Node = load("res://sivil/%s/model.fbx" % kimlik).instantiate()
+	var m: MeshInstance3D = s.find_children("*", "MeshInstance3D", true, false)[0]
+	var adlar := []
+	for i in m.skin.get_bind_count():
+		adlar.append(String(m.skin.get_bind_name(i)))
+	var ag_ := ArrayMesh.new()
+	var el_ten := Color(0.6, 0.45, 0.35)
+	for i in m.mesh.get_surface_count():
+		var parca: String = m.mesh.surface_get_material(i).resource_name
+		var boyun_ := "head" in parca and ResourceLoader.exists("res://sivil/%s/head.jpg" % kimlik)
+		if not ("body" in parca or boyun_):
+			continue
+		var d: Array = m.mesh.surface_get_arrays(i)
+		var bicim: int = m.mesh.surface_get_format(i)
+		var kemik: PackedInt32Array = d[Mesh.ARRAY_BONES]
+		var agirlik: PackedFloat32Array = d[Mesh.ARRAY_WEIGHTS]
+		var uv: PackedVector2Array = d[Mesh.ARRAY_TEX_UV]
+		var sayi: int = (d[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var n := kemik.size() / sayi
+		var at := PackedByteArray()
+		at.resize(sayi)
+		var renk := PackedColorArray()
+		renk.resize(sayi)
+		var doku: Texture2D = load("res://sivil/%s/%s.jpg" % [kimlik, "head" if boyun_ else "body"])
+		var im := doku.get_image()
+		if im.is_compressed():
+			im.decompress()
+		var ornek := []
+		for v in sayi:
+			var en := 0
+			var ayak_top := 0.0
+			for j in n:
+				if agirlik[v * n + j] > agirlik[v * n + en]:
+					en = j
+				if "Foot" in adlar[kemik[v * n + j]] or "Toe" in adlar[kemik[v * n + j]]:
+					ayak_top += agirlik[v * n + j]
+			var ad: String = adlar[kemik[v * n + en]]
+			at[v] = int(ayak_top > 0.6)
+			var c := Color(0, 0, 0)
+			if "Hand" in ad or "Finger" in ad:
+				c.r = 1.0
+				ornek.append(im.get_pixel(clampi(int(uv[v].x * im.get_width()), 0, im.get_width() - 1), clampi(int(uv[v].y * im.get_height()), 0, im.get_height() - 1)))
+			elif "Forearm" in ad or "ForeTwist" in ad or "UpperArm" in ad or "UpArm" in ad or "Calf" in ad or "Neck" in ad or "Head" in ad:
+				c.g = 1.0
+			renk[v] = c
+		if boyun_:
+			# yalnız boyun altı kalır (ağ dikey ekseni z); tamamı ten
+			var nokta: PackedVector3Array = d[Mesh.ARRAY_VERTEX]
+			var tum: PackedInt32Array = d[Mesh.ARRAY_INDEX]
+			var alt_ := PackedInt32Array()
+			for t in range(0, tum.size(), 3):
+				if maxf(nokta[tum[t]].z, maxf(nokta[tum[t + 1]].z, nokta[tum[t + 2]].z)) < 1.515:
+					alt_.append_array(tum.slice(t, t + 3))
+			d[Mesh.ARRAY_INDEX] = alt_
+			renk.fill(Color(0, 1, 0))
+		d[Mesh.ARRAY_COLOR] = renk
+		if ayaksiz:
+			var sira: PackedInt32Array = d[Mesh.ARRAY_INDEX]
+			var yeni := PackedInt32Array()
+			for t in range(0, sira.size(), 3):
+				if not (at[sira[t]] and at[sira[t + 1]] and at[sira[t + 2]]):
+					yeni.append_array(sira.slice(t, t + 3))
+			d[Mesh.ARRAY_INDEX] = yeni
+		if d[Mesh.ARRAY_INDEX].is_empty():
+			continue
+		ag_.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d, [], {}, bicim & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		ornek.sort_custom(func(a, b): return a.get_luminance() < b.get_luminance())
+		var ten := Color(0, 0, 0)
+		var orta := ornek.slice(ornek.size() / 3, ornek.size() * 3 / 4)
+		for c in orta:
+			ten += c / float(orta.size())
+		if ornek.is_empty():
+			ten = el_ten  # boyun yüzeyi: aynı kişinin el rengi
+		else:
+			el_ten = ten
+		if not _sivil:
+			_sivil = Shader.new()
+			_sivil.code = SIVIL_GOLGE
+		var mat := ShaderMaterial.new()
+		mat.shader = _sivil
+		mat.set_shader_parameter("doku", doku)
+		if boyun_:
+			mat.set_shader_parameter("esik", 0.17)
+		if not boyun_:
+			mat.set_shader_parameter("kabartma", load("res://sivil/%s/body_n.jpg" % kimlik))
+		mat.set_shader_parameter("kaynak", Color(ten.r, ten.g, ten.b))
+		mat.set_shader_parameter("hedef", Color(ten.r, ten.g, ten.b))
+		ag_.surface_set_material(ag_.get_surface_count() - 1, mat)
+	siviller[anahtar] = [ag_, m.skin]
+	s.free()
+	return siviller[anahtar]

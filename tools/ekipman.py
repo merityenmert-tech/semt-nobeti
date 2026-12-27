@@ -6,11 +6,23 @@ exec(kaynak[:kaynak.index('for no in range(8):')])
 
 YESIL = ((52, 62, 38), (112, 96, 66))
 
+def bas_olcusu(g):
+    """kask, alındaki gözlük sayılmadan çıplak başa oturur"""
+    b = Govde(g.d)
+    b.kafa = [Vector(p) for p in g.d['bas'] if p[2] > 1.4]
+    b.ust = max(v.z for v in b.kafa)
+    yuz = [v for v in b.kafa if b.ust - 0.19 < v.z < b.ust - 0.08]
+    b.on, b.arka = min(v.y for v in yuz), max(v.y for v in yuz)
+    b.en = max(abs(v.x) for v in yuz)
+    b.cy = (b.on + b.arka)/2
+    return b
+
 def kask(g, sev):
+    g = bas_olcusu(g)
     kumas = {1: mat((30, 70, 120), 0.35, 0.1), 2: mat((92, 100, 66), 0.75, desen=YESIL), 3: mat((38, 40, 42), 0.4, 0.5)}[sev]
     k = mat(SIYAH, 0.6)
-    z0 = g.ust - 0.105
-    pay = 0.012 + sev*0.004
+    z0 = g.ust - 0.108
+    pay = 0.006 + sev*0.0025
     n = 40
     taban = [g.yaricap(g.kafa, z0 + 0.04, 2*math.pi*j/n, cy=g.cy, dz=0.03) for j in range(n)]
     bm = bmesh.new()
@@ -34,15 +46,15 @@ def kask(g, sev):
         bm.faces.new((V[-1][j], V[-1][(j+1) % n], tepe))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     nesne('kafa_kask', bm, kumas)
-    boru('kafa_kenar', [(v[0], v[1], v[2]) for v in [( math.sin(a)*(taban[j]+pay), g.cy - math.cos(a)*(taban[j]+pay), z0 + 0.022 - 0.035*(sev > 1)*max(0.0, 0.55 - math.cos(a))) for j in range(0, n + 1, 2) for a in [2*math.pi*(j % n)/n] for j in [j % n]]], 0.006, k)
+    boru('kafa_kenar', [(v[0], v[1], v[2]) for v in [( math.sin(a)*(taban[j]+pay), g.cy - math.cos(a)*(taban[j]+pay), z0 + 0.022 - 0.035*(sev > 1)*max(0.0, 0.55 - math.cos(a))) for j in range(0, n + 1, 2) for a in [2*math.pi*(j % n)/n] for j in [j % n]]], 0.0038, k)
     r = taban[n//4] + pay
     for x in (-1, 1):
-        boru('kafa_kayis%d' % x, [(x*(r - 0.008), g.cy, z0 + 0.02), (x*r*0.8, g.cy - 0.04, z0 - 0.06), (0, g.on - 0.0, g.burun - 0.095)], 0.005, k)
+        boru('kafa_kayis%d' % x, [(x*(r - 0.012), g.cy + 0.005, z0 + 0.02), (x*(g.en + 0.001), g.cy - 0.01, g.burun - 0.015), (x*g.en*0.74, g.cy - 0.05, g.burun - 0.07), (x*0.022, g.on + 0.022, g.burun - 0.09)], 0.0022, k)
     if sev == 2:
         kutu('kafa_yuva', (0, g.cy - taban[0] - pay, z0 + 0.06), (0.05, 0.02, 0.035), k, 0.006)
     if sev == 3:
         cm = mat((90, 120, 140), 0.05, 0.9)
-        sargi('kafa_siper', g, g.kafa, aralik(g.ust - 0.12, g.ust - 0.065, 5), -1.1, 1.1, cm, 0.03, g.cy, kalin=0.004)
+        sargi('kafa_siper', g, g.kafa, aralik(g.ust - 0.082, g.ust - 0.048, 5), -1.1, 1.1, cm, 0.02, g.cy, kalin=0.004)
         for x in (-1, 1):
             silindir('kafa_mafsal%d' % x, (x*(r - 0.004), g.cy, z0 + 0.03), (x*(r + 0.016), g.cy, z0 + 0.03), 0.028, k)
 

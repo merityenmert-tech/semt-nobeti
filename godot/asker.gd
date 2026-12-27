@@ -169,11 +169,12 @@ func _sil(grup: String) -> void:
 
 ## sivil giyinince asker teçhizatı çıkar; şapka, kask, yelek üst üste binmez
 func _gorunurluk() -> void:
-	var sivil: bool = giysi.get("ust", "uniforma_ust") != "uniforma_ust"
+	var kombin: bool = giysi.get("kombin", "yok") != "yok"
+	var sivil: bool = kombin or giysi.get("ust", "uniforma_ust") != "uniforma_ust"
 	var sapka: bool = giysi.get("sapka", "yok") != "yok"
-	var alt_sivil: bool = giysi.get("alt", "uniforma_alt") != "uniforma_alt"
+	var alt_sivil: bool = kombin or giysi.get("alt", "uniforma_alt") != "uniforma_alt"
 	var kemik := func(ad: String) -> Vector3: return iskelet.get_bone_global_rest(iskelet.find_bone(ad)).origin
-	var yeni := Gorunum.sade(kim, sivil, alt_sivil, kemik.call("Bip01 L Calf"), kemik.call("Bip01 L Foot"), kemik.call("Bip01 Pelvis").y + 0.07)
+	var yeni := Gorunum.sade(kim, sivil, alt_sivil, kemik.call("Bip01 L Calf"), kemik.call("Bip01 L Foot"), kemik.call("Bip01 Pelvis").y + 0.07, sapka or kusanili[0] > 0)
 	if mi.mesh != yeni:
 		var eskiler := []
 		for i in mi.mesh.get_surface_count():
@@ -181,6 +182,7 @@ func _gorunurluk() -> void:
 		mi.mesh = yeni
 		for i in eskiler.size():
 			mi.set_surface_override_material(i, eskiler[i])
+	_govde_gizle()
 	var kask: bool = kusanili[0] > 0
 	for c in iskelet.get_children():
 		if not c is BoneAttachment3D:
@@ -195,7 +197,7 @@ func _gorunurluk() -> void:
 		var ad := mi.mesh.surface_get_material(i).resource_name
 		if "body" in ad or "head" in ad:
 			continue
-		var gizle: bool = sivil or (("helmet" in ad or "equipment" in ad) and sapka) or ("equipment" in ad and kusanili[1] > 0)
+		var gizle: bool = sivil or (("helmet" in ad or "equipment" in ad) and sapka) or ("helmet" in ad and kask) or ("equipment" in ad and kusanili[1] > 0)
 		var m := mi.get_surface_override_material(i) as StandardMaterial3D
 		if m:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR if gizle else BaseMaterial3D.TRANSPARENCY_DISABLED
@@ -232,6 +234,7 @@ func kiyafetle(secim: Dictionary) -> void:
 	_sil("sapka")
 	_sil("aksesuar")
 	_sil("ayakkabi")
+	_kombin(ten)
 	if giysi.sapka != "yok":
 		_tak("res://giyim/%s_%d.glb" % [giysi.sapka, kim], "sapka")
 	for k in ["gozluk", "atki"]:
@@ -241,6 +244,44 @@ func kiyafetle(secim: Dictionary) -> void:
 		for yan in ["L", "R"]:
 			_ayakkabi_tak(yan, "res://giyim/%s.glb" % giysi.ayakkabi, ten)
 	_gorunurluk()
+
+var sivil_govde: MeshInstance3D
+static var gorunmez: StandardMaterial3D
+
+## hazır kombin: kahramanın başı kalır, gövde fotoğraf dokulu sivil giysiyle değişir
+func _kombin(ten: Color) -> void:
+	if sivil_govde:
+		sivil_govde.queue_free()
+		sivil_govde = null
+	if kafa_mat:
+		var boyun := iskelet.get_bone_global_rest(iskelet.find_bone("Bip01 Neck")).origin.y
+		kafa_mat.set_shader_parameter("yaka", Color(ten.r, ten.g, ten.b, 1.0 if giysi.kombin != "yok" and kim >= 6 else 0.0))
+		kafa_mat.set_shader_parameter("yaka_boy", boyun + 0.03)
+	if giysi.kombin == "yok":
+		return
+	var veri: Dictionary = Profil.URUN[giysi.kombin][5]
+	var sa := Gorunum.sivil_ag(veri.f if kim >= 6 else veri.m, giysi.ayakkabi != "bot")
+	sivil_govde = MeshInstance3D.new()
+	sivil_govde.mesh = sa[0]
+	sivil_govde.skin = sa[1]
+	for i in sivil_govde.mesh.get_surface_count():
+		var k: ShaderMaterial = sivil_govde.mesh.surface_get_material(i).duplicate()
+		k.set_shader_parameter("hedef", ten)
+		sivil_govde.set_surface_override_material(i, k)
+	iskelet.add_child(sivil_govde)
+	sivil_govde.skeleton = NodePath("..")
+
+## kombin giyiliyken askerin boyalı gövdesi çizilmez
+func _govde_gizle() -> void:
+	if not govde_mat:
+		return
+	if not gorunmez:
+		gorunmez = StandardMaterial3D.new()
+		gorunmez.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		gorunmez.albedo_color.a = 0.0
+	for i in mi.mesh.get_surface_count():
+		if "body" in mi.mesh.surface_get_material(i).resource_name:
+			mi.set_surface_override_material(i, gorunmez if giysi.get("kombin", "yok") != "yok" else govde_mat)
 
 func _ayakkabi_tak(yan: String, yol: String, ten: Color) -> void:
 	var ayak := iskelet.find_bone("Bip01 %s Foot" % yan)

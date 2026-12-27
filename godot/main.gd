@@ -49,7 +49,7 @@ var silah_mesh := {}
 var sesler := {}
 var adim_yolu := 0.0
 var adim_yeri := Vector3.ZERO
-var motor: AudioStreamPlayer
+var donguler := {}
 var kendi_silah := {}  # silah sesi -> hep hazır duran oynatıcı
 var calan := 0         # aynı anda çalan konumlu ses sayısı
 var heli: Node3D
@@ -118,8 +118,12 @@ func _ready() -> void:
 		m.roughness = 0.38
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		silah_mesh[k] = Veri.tek("silah_" + k, m)
-	for k in ["rifle", "sniper", "pistol", "shotgun", "adim0", "adim1", "adim2", "patlama", "sarjor", "al", "motor"]:
+	for k in ["rifle", "sniper", "pistol", "shotgun", "adim0", "adim1", "adim2", "adim3", "adim4", "patlama", "sarjor", "al", "motor_rolanti", "motor_gaz", "pervane", "ruzgar"]:
 		sesler[k] = load("res://ses/%s.wav" % k)
+	for k in ["motor_rolanti", "motor_gaz", "pervane", "ruzgar"]:
+		var w: AudioStreamWAV = sesler[k]
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = int(w.get_length() * w.mix_rate)
 	mermi_mat = StandardMaterial3D.new()
 	mermi_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mermi_mat.albedo_color = Color(1.0, 0.8, 0.35)
@@ -515,9 +519,11 @@ func basla() -> void:
 	_heli_kur()
 	durum = "heli"
 	var h := _bos_yer(Vector3.ZERO, 0, 100)
-	poz = Vector3(h.x - 90, 110, h.z - 90)
+	_rota_kur()
+	poz = _rota(0.0)
 	heli.position = poz
-	yaw = PI / 4
+	var ilk := _rota(2.0) - poz
+	yaw = atan2(ilk.x, ilk.z)
 	egim = -0.5
 	for i in RAKIP_SAYISI:
 		var a := Asker.new()
@@ -529,9 +535,10 @@ func basla() -> void:
 		# zorlaştıkça rakiplerin teçhizatı iyileşir
 		var sv := [0, 0, 0, 1, 1, 1, 2, 2, 3] if zorluk < 1.15 else ([0, 1, 1, 2, 2, 2, 3, 3] if zorluk < 1.5 else [1, 2, 2, 3, 3, 3])
 		var d := {"n": a, "can": (300.0 if komutan else 100.0) * (0.8 + 0.2 * zorluk), "yol": PackedVector2Array(), "t": randf(), "ates": randf_range(0.8, 2.0), "t2": t,
-			"hedef": null, "gez": a.position, "merak": null,
+			"hedef": null, "gez": a.position, "merak": null, "mod": "", "evre": "", "siper": Vector3.ZERO, "tehdit": null, "sure": 0.0, "toplam": 0.0, "mermi": 0, "egik": false, "tam_can": 0.0,
 			"kask": 3 if komutan else sv.pick_random(), "yelek": 3 if komutan else sv.pick_random(), "canta": 3 if komutan else sv.pick_random(),
 			"kiyafet": ["", "", "", "", "", "sporcu", "sivil", "gece"].pick_random()}
+		d.tam_can = d.can
 		a.kusan(d.kask, d.yelek, d.canta)
 		if d.kiyafet != "":
 			a.kiyafetle(Profil.SET[d.kiyafet])
@@ -563,6 +570,60 @@ func _heli_kur() -> void:
 	heli = Heli.new()
 	heli.scale = Vector3.ONE * 1.4
 	add_child(heli)
+	# yerden de duyulan pervane
+	heli_sesi = AudioStreamPlayer3D.new()
+	heli_sesi.stream = sesler.pervane
+	heli_sesi.unit_size = 30
+	heli_sesi.max_distance = 420
+	heli_sesi.attenuation_filter_cutoff_hz = 20500.0
+	heli_sesi.volume_db = -80.0
+	heli_sesi.autoplay = true
+	heli.add_child(heli_sesi)
+
+var rota_t := 0.0
+var rota_sure := 24.0
+var rota_yon := 0.0
+var rota_a := Vector3.ZERO
+var rota_b := Vector3.ZERO
+
+## ilçenin bir ucundan öbür ucuna kavisli uçuş
+func _rota_kur() -> void:
+	var a := randf() * TAU
+	var yon := Vector3(cos(a), 0, sin(a))
+	var r := minf(yarim.x, yarim.y) * 0.62
+	rota_a = -yon * r
+	rota_b = yon * r
+	rota_sure = rota_a.distance_to(rota_b) / 26.0
+	rota_t = 0.0
+	rota_yon = atan2(yon.x, yon.z)
+
+func _rota(t: float) -> Vector3:
+	var k := t / rota_sure
+	var yan := Vector3(-(rota_b.z - rota_a.z), 0, rota_b.x - rota_a.x).normalized()
+	if k <= 1.0:
+		return rota_a.lerp(rota_b, k) + yan * sin(k * PI) * 70.0 + Vector3(0, 110.0 + sin(t * 0.9) * 1.5, 0)
+	# indirdikten sonra ilçe üstünde geniş turlar atar
+	var r := rota_b.length()
+	var aci := atan2(rota_b.z, rota_b.x) + (t - rota_sure) * 24.0 / maxf(r, 60.0)
+	var gecis := clampf((t - rota_sure) / 6.0, 0.0, 1.0)
+	var tur := Vector3(cos(aci) * r, 85.0, sin(aci) * r)
+	var duz := rota_b + (rota_b - rota_a).normalized() * (t - rota_sure) * 20.0 + Vector3(0, 108, 0)
+	return duz.lerp(tur, gecis)
+
+func _heli_uc(dt: float) -> void:
+	rota_t += dt
+	var p := _rota(rota_t)
+	var v := _rota(rota_t + 0.4) - p
+	var onceki := heli.rotation.y
+	heli.position = p
+	heli.rotation.y = atan2(v.x, v.z)
+	# burun hafif aşağıda, dönüşte gövde içeri yatar
+	heli.rotation.x = 0.09
+	heli.rotation.z = lerpf(heli.rotation.z, clampf(-angle_difference(onceki, heli.rotation.y) / maxf(dt, 0.001) * 0.9, -0.35, 0.35), minf(1.0, dt * 2.0))
+	if heli_sesi:
+		heli_sesi.volume_db = -6.0 if durum != "heli" else -80.0
+
+var heli_sesi: AudioStreamPlayer3D
 
 func atla() -> void:
 	if durum == "heli":
@@ -625,20 +686,21 @@ func _process(dt: float) -> void:
 	gir.y += float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
 	gir = gir.limit_length(1.0)
 	var dx := sag * gir.x - f * gir.y
+	if heli:
+		_heli_uc(dt)
 	if durum == "heli":
-		poz += Vector3(1, 0, 1).normalized() * 11.0 * dt
-		heli.position = poz
-		heli.rotation.y = PI / 4
+		var once := poz
+		poz = heli.position
+		# kamera helikopterle birlikte döner; parmakla çevrilen açı korunur
+		var v := poz - once
+		if v.length() > 0.05:
+			yaw += angle_difference(rota_yon, atan2(v.x, v.z))
+			rota_yon = atan2(v.x, v.z)
 		ben.visible = false
-		if poz.x > yarim.x * 0.6 or poz.z > yarim.y * 0.6:
+		if rota_t > rota_sure:
 			atla()
 	else:
 		ben.visible = true
-		if heli:
-			heli.position += Vector3(1, 0, 1).normalized() * 16.0 * dt
-			if heli.position.distance_to(poz) > 400:
-				heli.queue_free()
-				heli = null
 	if durum == "atla" or durum == "parasut":
 		var dusus := 6.0 if durum == "parasut" else 30.0
 		poz += dx * (9.0 if durum == "parasut" else 16.0) * dt
@@ -827,30 +889,44 @@ func _kamera(dt: float) -> void:
 	kam.look_at(hedef + f)
 	kam.fov = lerpf(kam.fov, 24.0 if durbun else 62.0, minf(1.0, dt * 10))
 
-## yürüdükçe adım sesi, sürerken hıza göre motor sesi
+## yürüdükçe adım sesi (koşarken uzun adım), sürerken rölanti ile gaz arasında geçen motor, düşerken rüzgâr
 func _adim_ve_motor() -> void:
 	var yurunen := Vector2(poz.x - adim_yeri.x, poz.z - adim_yeri.z).length()
 	adim_yeri = poz
 	if durum == "yer" and surus.arac == null and yurunen < 1.0:
 		adim_yolu += yurunen
-		if adim_yolu > 1.5:
+		var boy := 1.35 if ben.durum == "run" else 0.8
+		if adim_yolu > boy:
 			adim_yolu = 0.0
-			_ses("adim%d" % (randi() % 3), poz, -16.0 if egik else -7.0)
+			_ses("adim%d" % (randi() % 5), poz, -20.0 if egik else (-9.0 if ben.durum == "run" else -13.0))
 	var suruyor: bool = durum == "yer" and surus.arac != null
+	var oran := 0.0
 	if suruyor:
-		if motor == null:
-			motor = AudioStreamPlayer.new()
-			var s: AudioStreamWAV = sesler.motor
-			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			s.loop_end = int(s.get_length() * s.mix_rate)
-			motor.stream = s
-			motor.volume_db = -11.0
-			add_child(motor)
-		motor.pitch_scale = 0.75 + clampf(absf(surus.hiz) / Arac.TIP[surus.arac.tip].hiz, 0.0, 1.0) * 1.5
-		if not motor.playing:
-			motor.play()
-	elif motor and motor.playing:
-		motor.stop()
+		oran = clampf(absf(surus.hiz) / Arac.TIP[surus.arac.tip].hiz, 0.0, 1.0)
+	_dongu("motor_rolanti", suruyor, lerpf(-7.0, -20.0, oran), 0.9 + oran * 0.7)
+	_dongu("motor_gaz", suruyor and oran > 0.02, lerpf(-24.0, -7.0, sqrt(oran)), 0.7 + oran * 0.75)
+	_dongu("ruzgar", durum == "atla" or durum == "parasut", -6.0 if durum == "atla" else -15.0, 1.15 if durum == "atla" else 0.9)
+	_dongu("pervane", durum == "heli", -8.0, 1.0)
+
+## sürekli çalan sesler: istenince başlar, sesi ve perdesi yumuşak değişir
+func _dongu(ad: String, acik: bool, db: float, perde: float) -> void:
+	if not donguler.has(ad):
+		if not acik:
+			return
+		var p := AudioStreamPlayer.new()
+		p.stream = sesler[ad]
+		p.volume_db = db
+		p.pitch_scale = perde
+		add_child(p)
+		donguler[ad] = p
+	var k: AudioStreamPlayer = donguler[ad]
+	if acik:
+		k.volume_db = lerpf(k.volume_db, db, 0.15)
+		k.pitch_scale = lerpf(k.pitch_scale, perde, 0.12)
+		if not k.playing:
+			k.play()
+	elif k.playing:
+		k.stop()
 
 # ---------- silah ve düşman ----------
 ## kendi silahın: konumsuz, süzgeçsiz ve her atışta yeni düğüm açmadan
@@ -971,11 +1047,12 @@ func _silah(dt: float) -> void:
 	for d in dusmanlar:
 		if d.can <= 0:
 			continue
-		var y := Geometry3D.get_closest_points_between_segments(o, son, d.n.position + Vector3(0, 0.15, 0), d.n.position + Vector3(0, 1.72, 0))
+		var tepe := 1.15 if d.egik else 1.72
+		var y := Geometry3D.get_closest_points_between_segments(o, son, d.n.position + Vector3(0, 0.15, 0), d.n.position + Vector3(0, tepe, 0))
 		if y[0].distance_to(y[1]) < 0.38 and o.distance_to(y[0]) < en:
 			en = o.distance_to(y[0])
 			vurulan = d
-			kafa = y[1].y > 1.5
+			kafa = y[1].y - d.n.position.y > tepe - 0.22
 	if vurulan:
 		son = o + f * en
 		vurulan.can -= s[1] * (2.2 * (1.0 - KORUMA[vurulan.kask]) if kafa else 1.0 - KORUMA[vurulan.yelek])
@@ -983,9 +1060,19 @@ func _silah(dt: float) -> void:
 		vurulan.n.sars = 1.0
 		vurulan.ates = maxf(vurulan.ates, 0.5)
 		vurulan.merak = poz
+		if vurulan.can > 0:
+			_tehdit(vurulan, "ben")
 		if vurulan.can <= 0:
 			_olum(vurulan, Vector3(f.x, 0, f.z).normalized(), son.y - vurulan.n.position.y)
 			bilgi("Kafadan!" if kafa else "Rakip etkisiz")
+	# yanından vızıldayan ya da yakında patlayan silah da kaçırtır
+	for d in dusmanlar:
+		if d.can <= 0 or d == vurulan:
+			continue
+		var g: Vector3 = d.n.position + Vector3(0, 1.0, 0)
+		var siyirdi: bool = Geometry3D.get_closest_point_to_segment(g, o, son).distance_to(g) < 2.5
+		if siyirdi or (d.mod == "" and g.distance_to(poz) < 30.0 and randf() < 0.12 and _gorur(d.n.position, poz)):
+			_tehdit(d, "ben")
 	var namlu := ben.silah.global_transform * Vector3(0, 0, 0.75)
 	_iz(namlu, son)
 	_atis_sesi(SES[ben.tur])
@@ -1019,6 +1106,7 @@ func _savur() -> void:
 			vurus = 0.2
 			d.n.sars = 1.0
 			_ses("shotgun", d.n.position + Vector3(0, 1, 0), -14.0)
+			_tehdit(d, "ben")
 			if d.can <= 0:
 				_olum(d, f, 1.6)
 				bilgi("Haydar konuştu")
@@ -1111,6 +1199,158 @@ func _yol_ciz(a: Asker, hedef: Vector3) -> PackedVector2Array:
 		y.remove_at(0)
 	return y
 
+func _tehdit_yeri(d: Dictionary) -> Vector3:
+	if d.tehdit is Dictionary:
+		return d.tehdit.n.position
+	return poz
+
+## ateş altında kalan rakip: yaralıysa uzağa kaçar, değilse yakındaki siper arkasına koşar
+func _tehdit(d: Dictionary, kim: Variant) -> void:
+	if d.can <= 0:
+		return
+	d.tehdit = kim
+	d.toplam = 0.0
+	var agir: bool = d.can < d.tam_can * 0.45
+	if d.mod != "" and d.evre == "kos" and not (agir and d.mod != "kac"):
+		return  # zaten siperine koşuyor
+	var a: Asker = d.n
+	var t := _tehdit_yeri(d)
+	var s: Variant = _siper_bul(a.position, t, 14.0 if agir else 2.5, 40.0 if agir else 18.0)
+	d.egik = false
+	d.sure = 0.0
+	if s == null:
+		# açıkta: tehdide yan yan, zikzak çizerek kaçar
+		var u := (a.position - t).normalized()
+		var yan := Vector3(-u.z, 0, u.x) * (1.0 if randf() < 0.5 else -1.0)
+		var h := a.position + (yan + u * (1.0 if agir else 0.3)).normalized() * randf_range(5.0, 10.0)
+		if dolu(h.x, h.z, 0.5):
+			h = _bos_yer(a.position, 4, 10)
+		d.mod = "acik"
+		d.siper = h
+	else:
+		d.mod = "kac" if agir else "siper"
+		d.siper = s
+	d.evre = "kos"
+	d.yol = _yol_ciz(a, d.siper)
+
+## tehdidin göremediği, yürünebilir en yakın nokta (yoksa null)
+func _siper_bul(yer: Vector3, tehdit: Vector3, r0: float, r1: float) -> Variant:
+	var en: Variant = null
+	var en_puan := 1e9
+	for i in 48:
+		var a := i * 2.39996 + randf() * 0.3
+		var r := lerpf(r0, r1, (i + 0.5) / 48.0)
+		var p := Vector3(yer.x + cos(a) * r, 0, yer.z + sin(a) * r)
+		if dolu(p.x, p.z, 0.45) or icerde(p.x, p.z) or _gorur(tehdit, p):
+			continue
+		var dolu_siper := false
+		for o in dusmanlar:
+			if o.can > 0 and o.mod != "" and o.siper.distance_to(p) < 1.6:
+				dolu_siper = true
+				break
+		if dolu_siper:
+			continue
+		var puan := yer.distance_to(p) + maxf(0.0, yer.distance_to(tehdit) - p.distance_to(tehdit)) * 1.5
+		if puan < en_puan:
+			var y := yol_ag.get_point_path(_h(yer.x, yer.z), _h(p.x, p.z))
+			if y.size() > 0 and y.size() * 2.0 < r * 2.0 + 8.0:
+				en_puan = puan
+				en = p
+	return en
+
+## siperin yanından tehdidi gören en yakın nokta
+func _ates_yeri(yer: Vector3, tehdit: Vector3) -> Variant:
+	for r in [1.2, 2.2, 3.5, 5.0, 7.0]:
+		var sira := range(10)
+		sira.shuffle()
+		for i in sira:
+			var p: Vector3 = yer + Vector3(cos(i * TAU / 10), 0, sin(i * TAU / 10)) * r
+			if not dolu(p.x, p.z, 0.4) and not icerde(p.x, p.z) and _gorur(p, tehdit):
+				return p
+	return null
+
+## yol boyunca ilerler; vardıysa true
+func _ilerle(d: Dictionary, hedef: Vector3, hiz: float, dt: float) -> bool:
+	var a: Asker = d.n
+	var h := hedef
+	if d.yol.size() > 1:
+		h = Vector3(d.yol[0].x * 2 - yarim.x + 1, 0, d.yol[0].y * 2 - yarim.y + 1)
+		if Vector2(h.x - a.position.x, h.z - a.position.z).length() < 0.6:
+			d.yol.remove_at(0)
+			return false
+	var y := Vector3(h.x - a.position.x, 0, h.z - a.position.z)
+	if y.length() < 0.35:
+		return true
+	var adim := y.normalized() * minf(hiz * dt, y.length())
+	if dolu(a.position.x + adim.x, a.position.z + adim.z, 0.2) and d.yol.size() <= 1:
+		return true
+	a.position += adim
+	a.rotation.y = lerp_angle(a.rotation.y, atan2(y.x, y.z), minf(1.0, dt * 10))
+	a.nisan = 0.0
+	return false
+
+## siper al → bekle (yaralıysa sargı) → köşeden çık → birkaç el ateş et → geri saklan
+func _savun(d: Dictionary, dt: float) -> void:
+	var a: Asker = d.n
+	d.toplam += dt
+	if (d.tehdit is Dictionary and d.tehdit.can <= 0) or d.toplam > 16.0:
+		d.mod = ""
+		d.egik = false
+		d.yol = PackedVector2Array()
+		return
+	var t := _tehdit_yeri(d)
+	var bak := atan2(t.x - a.position.x, t.z - a.position.z)
+	var hiz := 3.6 + 0.6 * zorluk
+	var anim := "idle"
+	match d.evre:
+		"kos":
+			anim = "run"
+			if _ilerle(d, d.siper, hiz, dt):
+				d.evre = "bekle"
+				d.sure = randf_range(3.5, 6.0) if d.mod == "kac" else (0.2 if d.mod == "acik" else randf_range(0.8, 2.2))
+				if d.mod == "acik" and randf() < 0.5:
+					_tehdit(d, d.tehdit)
+					d.sure = 0.0
+		"bekle":
+			d.egik = d.mod != "acik"
+			anim = "crouch" if d.egik else "idle"
+			a.rotation.y = lerp_angle(a.rotation.y, bak, minf(1.0, dt * 6))
+			if d.mod == "kac":
+				d.can = minf(d.tam_can * 0.7, d.can + 8.0 * dt)
+			d.sure -= dt
+			if d.sure <= 0:
+				var p: Variant = a.position if _gorur(a.position, t) else _ates_yeri(a.position, t)
+				d.egik = false
+				if p == null or a.position.distance_to(t) > 80.0:
+					d.mod = ""
+				else:
+					d.evre = "cik"
+					d.sure = 0.0
+					d.cikis = p
+					d.yol = _yol_ciz(a, p)
+		"cik":
+			anim = "run"
+			d.sure += dt
+			if _ilerle(d, d.cikis, hiz * 0.8, dt) or d.sure > 4.0:
+				d.evre = "ates"
+				d.mermi = randi_range(2, 4)
+				d.sure = 0.45 / zorluk
+		"ates":
+			a.rotation.y = lerp_angle(a.rotation.y, bak, minf(1.0, dt * 9))
+			var f := t - a.position
+			a.nisan = clampf(atan2(f.y, Vector2(f.x, f.z).length()), -0.7, 0.7)
+			d.sure -= dt
+			if d.sure <= 0:
+				d.sure = randf_range(0.25, 0.55) / sqrt(zorluk)
+				d.mermi -= 1
+				if d.mermi < 0 or not _gorur(a.position, t):
+					d.evre = "kos"
+					d.yol = _yol_ciz(a, d.siper)
+				else:
+					d.hedef = "ben" if not d.tehdit is Dictionary else d.tehdit
+					_rakip_atesi(d, t, f.length())
+	a.oyna(anim, hiz if anim == "run" else 1.0)
+
 func _dusman(dt: float) -> void:
 	ses_t -= dt
 	var avci := 0
@@ -1130,6 +1370,14 @@ func _dusman(dt: float) -> void:
 		a.oynatici.active = yakin
 		if d.hedef is Dictionary and d.hedef.can <= 0:
 			d.hedef = null
+		if d.mod != "":
+			_savun(d, dt)
+			if u < 30.0 and d.mod != "" and d.evre in ["kos", "cik"]:
+				d.adim = d.get("adim", 0.0) - dt
+				if d.adim <= 0:
+					d.adim = 0.36
+					_ses("adim%d" % (randi() % 5), a.position, -12.0)
+			continue
 		d.t -= dt
 		if d.t <= 0:
 			d.t = randf_range(0.8, 1.6)
@@ -1172,6 +1420,9 @@ func _dusman(dt: float) -> void:
 				d.ates = randf_range(0.7, 1.7) / sqrt(zorluk)
 				if _gorur(a.position, yer):
 					_rakip_atesi(d, yer, f.length())
+					# açıkta dikilip kalmaz: birkaç atıştan sonra siper arar
+					if f.length() < 45.0 and randf() < 0.3:
+						_tehdit(d, "ben" if d.hedef is String else d.hedef)
 				else:
 					d.hedef = null
 		if d.yol.size() > 0 and (d.hedef == null or d.yol.size() > 0 and a.position.distance_to(poz if d.hedef is String else d.hedef.n.position) > 24.0):
@@ -1189,8 +1440,8 @@ func _dusman(dt: float) -> void:
 		if yurur and u < 22.0:
 			d.adim = d.get("adim", 0.0) - dt
 			if d.adim <= 0:
-				d.adim = 0.62
-				_ses("adim%d" % (randi() % 3), a.position, -9.0)
+				d.adim = 0.36 if d.mod != "" else 0.55
+				_ses("adim%d" % (randi() % 5), a.position, -13.0)
 
 func _rakip_atesi(d: Dictionary, yer: Vector3, u: float) -> void:
 	var a: Asker = d.n
@@ -1211,6 +1462,8 @@ func _rakip_atesi(d: Dictionary, yer: Vector3, u: float) -> void:
 		var o: Dictionary = d.hedef
 		o.can -= 15.0
 		o.n.sars = 0.6
+		if o.can > 0:
+			_tehdit(o, d)
 		if o.can <= 0:
 			d.hedef = null
 			_olum(o, (o.n.position - a.position).normalized(), 1.0, false)

@@ -12,7 +12,7 @@ var basili_yer := Vector2.ZERO
 var suruyor := false
 var cevriliyor := false
 
-const BOLUM := [["ust", "Üst giyim"], ["alt", "Alt giyim"], ["ayak", "Ayakkabı"], ["aksesuar", "Aksesuar"], ["techizat", "Teçhizat"]]
+const BOLUM := [["kombin", "Kombin"], ["ust", "Üst giyim"], ["alt", "Alt giyim"], ["ayak", "Ayakkabı"], ["aksesuar", "Aksesuar"], ["techizat", "Teçhizat"]]
 const VUCUT := [["kahraman", "Asker"], ["ten", "Ten rengi"], ["sac", "Saç rengi"], ["goz", "Göz rengi"], ["boy", "Boy"], ["yapi", "Vücut yapısı"], ["yuz", "Yüz genişliği"], ["el", "El boyutu"], ["ayak", "Ayak boyutu"]]
 var resimler := {}
 
@@ -23,10 +23,13 @@ func _ready() -> void:
 
 func ac() -> void:
 	visible = true
-	bolum = "ust"
+	bolum = "kombin"
 	sayfa = 0
 	uyari = ""
-	secili = Profil.yukle().ust
+	var l := urunler()
+	var k: String = Profil.yukle().kombin
+	secili = k if k != "yok" else ("" if l.is_empty() else l[0])
+	sayfa = maxi(0, l.find(secili)) / 6
 	if not vitrin:
 		vitrin = Vitrin.new()
 		vitrin.oyun = oyun
@@ -54,6 +57,8 @@ func _vitrin() -> void:
 	if secili != "" and bolum != "vucut":
 		if Profil.yer(secili) != "":
 			v[Profil.yer(secili)] = secili
+		if bolum == "ust" or bolum == "alt":
+			v.kombin = "yok"
 		match bolum:
 			"ust": odak = "ust" if Profil.URUN[secili][5].get("etek", 0.0) > -0.2 else "boy"
 			"alt": odak = "alt"
@@ -62,6 +67,8 @@ func _vitrin() -> void:
 				if v.alt == "uniforma_alt":
 					v.alt = "sort"  # ayakkabı paçanın altında kalmasın
 			"aksesuar":
+				if v.kombin == "yok" and v.ust == "uniforma_ust":
+					v.kombin = "k_kot"
 				odak = "kafa" if Profil.URUN[secili][5].yer in ["sapka", "gozluk"] else "ust"
 				if Profil.URUN[secili][5].yer == "sapka":
 					teci[0] = 0
