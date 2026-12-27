@@ -9,18 +9,9 @@ var basili := {}  # parmak -> düğme
 func dugmeler() -> Dictionary:
 	var s := size
 	var d := {}
-	if oyun.durum == "menu" and oyun.ekran == "magaza":
-		var ad := Profil.URUN.keys()
-		for i in ad.size():
-			d["u_" + ad[i]] = Rect2(40 + (i % 3) * (s.x - 60) / 3.0, 130 + (i / 3) * 122, (s.x - 60) / 3.0 - 20, 108)
-		d["geri"] = Rect2(s.x - 220, 30, 180, 68)
-	elif oyun.durum == "menu" and oyun.ekran == "karakter":
-		for i in KARAKTER.size():
-			var y := 80 + i * (s.y - 86) / KARAKTER.size()
-			d["c-" + KARAKTER[i][0]] = Rect2(s.x - 470, y, 74, (s.y - 86) / KARAKTER.size() - 5)
-			d["c+" + KARAKTER[i][0]] = Rect2(s.x - 114, y, 74, (s.y - 86) / KARAKTER.size() - 5)
-		d["geri"] = Rect2(40, s.y - 110, 200, 76)
-	elif oyun.durum == "menu":
+	if oyun.durum == "menu" and oyun.ekran != "":
+		return d
+	if oyun.durum == "menu":
 		d["magaza"] = Rect2(s.x - 440, 30, 190, 68)
 		d["karakter"] = Rect2(s.x - 230, 30, 190, 68)
 		for i in oyun.KAHRAMAN.size():
@@ -69,16 +60,9 @@ func dugmeler() -> Dictionary:
 	return d
 
 func _bas(ad: String) -> void:
-	if ad.begins_with("u_"):
-		var hata := Profil.al(ad.substr(2))
-		uyari = "Alındı" if hata == "" else hata
-	elif ad == "magaza" or ad == "karakter":
+	if ad == "magaza" or ad == "karakter":
 		oyun.ekran = ad
-		uyari = ""
-	elif ad == "geri":
-		oyun.ekran = ""
-	elif ad.begins_with("c-") or ad.begins_with("c+"):
-		_degistir(ad.substr(2), 1 if ad[1] == "+" else -1)
+		dukkan.ac()
 	elif ad.begins_with("k"):
 		oyun.kahraman = int(ad.substr(1))
 	elif ad.begins_with("i"):
@@ -134,6 +118,8 @@ func _bas(ad: String) -> void:
 		get_tree().reload_current_scene()
 
 func _input(e: InputEvent) -> void:
+	if oyun.durum == "menu" and oyun.ekran != "":
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			for ad in dugmeler():
@@ -191,96 +177,14 @@ func tuslar() -> Dictionary:
 			t[ad] = true
 	return t
 
-const KARAKTER := [["kahraman", "Asker"], ["kiyafet", "Kıyafet"], ["ayakkabi", "Ayakkabı"], ["eldiven", "Eldiven"], ["ten", "Ten rengi"], ["sac", "Saç rengi"], ["goz", "Göz rengi"], ["boy", "Boy"], ["yapi", "Vücut yapısı"], ["yuz", "Yüz genişliği"], ["el", "El boyutu"], ["ayak", "Ayak boyutu"]]
-var uyari := ""
 var biten: Array = []
-
-func _secenekler(k: String) -> Array:
-	var sahip := func(l: Array) -> Array: return l.filter(func(x): return x[2] == "" or Profil.var_mi(x[2]))
-	match k:
-		"kiyafet":
-			return sahip.call([["askeri", "Asker üniforması", ""], ["sporcu", "Sporcu", "sporcu"], ["sivil", "Sivil", "sivil"], ["gece", "Gece", "gece"]])
-		"ayakkabi":
-			return sahip.call([["bot", "Asker botu", ""], ["spor", "Spor ayakkabı", "spor_ayakkabi"]])
-		"eldiven":
-			return sahip.call([["yok", "Yok", ""], ["var", "Taktik eldiven", "eldiven"]])
-	return []
-
-func _deger(k: String) -> String:
-	var v := Profil.yukle()
-	if k == "kahraman":
-		return oyun.KAHRAMAN[oyun.kahraman][0]
-	if k == "ten":
-		return Profil.TEN[v.ten][0]
-	if k == "sac":
-		return Profil.SAC[v.sac][0]
-	if k == "goz":
-		return Profil.GOZ[v.goz][0]
-	if Profil.OLCU.has(k):
-		return Profil.OLCU[k][v[k]][0]
-	for x in _secenekler(k):
-		if x[0] == v[k]:
-			return x[1]
-	return "-"
-
-func _degistir(k: String, yon: int) -> void:
-	var v := Profil.yukle()
-	if k == "kahraman":
-		oyun.kahraman = posmod(oyun.kahraman + yon, oyun.KAHRAMAN.size())
-		oyun.secili_kahraman = oyun.kahraman
-	elif k in ["kiyafet", "ayakkabi", "eldiven"]:
-		var l := _secenekler(k)
-		var i := 0
-		for j in l.size():
-			if l[j][0] == v[k]:
-				i = j
-		v[k] = l[posmod(i + yon, l.size())][0]
-		if l.size() < 2:
-			uyari = "Yenileri mağazada ya da görevlerde"
-	else:
-		var n: int = Profil.TEN.size() if k == "ten" else (Profil.SAC.size() if k == "sac" else (Profil.GOZ.size() if k == "goz" else Profil.OLCU[k].size()))
-		v[k] = posmod(v[k] + yon, n)
-	Profil.kaydet()
-	if oyun.onizleme:
-		oyun.onizleme.queue_free()
-		oyun.onizleme = null
-
-func _menu_ekrani() -> void:
-	var s := size
-	var v := Profil.yukle()
-	var d := dugmeler()
-	if oyun.ekran == "magaza":
-		draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.04, 0.07, 0.9))
-		_yaz(Vector2(40, 70), "MAĞAZA", 44, Color(1, 0.82, 0.25))
-		_yaz(Vector2(300, 70), "Para: %d ₺ · Seviye %d   %s" % [v.para, Profil.seviye(), uyari], 26)
-		for ad in Profil.URUN:
-			var u: Array = Profil.URUN[ad]
-			var r: Rect2 = d["u_" + ad]
-			var sahip := Profil.var_mi(ad)
-			draw_rect(r, Color(0.1, 0.28, 0.16, 0.95) if sahip else Color(0.12, 0.15, 0.2, 0.95))
-			_yaz(r.position + Vector2(14, 34), u[0], 23)
-			_yaz(r.position + Vector2(14, 62), u[3], 17, Color(0.8, 0.8, 0.8))
-			var alt := "Alındı ✓" if sahip else ("Seviye %d gerekli" % u[2] if Profil.seviye() < u[2] else "%d ₺" % u[1])
-			_yaz(r.position + Vector2(14, 94), alt, 22, Color(1, 0.82, 0.25))
-	else:
-		draw_rect(Rect2(s.x - 490, 0, 490, s.y), Color(0.02, 0.04, 0.07, 0.82))
-		_yaz(Vector2(s.x - 470, 56), "KARAKTER", 38, Color(1, 0.82, 0.25))
-		for i in KARAKTER.size():
-			var k: String = KARAKTER[i][0]
-			var y := 80 + i * (s.y - 86) / KARAKTER.size()
-			_yaz(Vector2(s.x - 240, y + 17), KARAKTER[i][1], 14, Color(0.7, 0.75, 0.8), true)
-			_yaz(Vector2(s.x - 240, y + 40), _deger(k), 21, Color.WHITE, true)
-			for yon in ["-", "+"]:
-				var r: Rect2 = d["c" + yon + k]
-				draw_rect(r, Color(0.85, 0.55, 0.1, 0.9))
-				_yaz(r.get_center() + Vector2(0, 9), "◄" if yon == "-" else "►", 26, Color.WHITE, true)
-		_yaz(Vector2(40, 50), uyari, 22)
-	var g: Rect2 = d["geri"]
-	draw_rect(g, Color(0.75, 0.1, 0.1, 0.92))
-	_yaz(g.get_center() + Vector2(0, 10), "GERİ", 28, Color.WHITE, true)
+var dukkan: Dukkan
 
 func _ready() -> void:
 	biten = oyun.tamamlanan()
+	dukkan = Dukkan.new()
+	dukkan.oyun = oyun
+	add_child(dukkan)
 
 func _durbun_cizimi() -> void:
 	var m := size / 2
@@ -348,7 +252,6 @@ func _draw() -> void:
 		if oyun.esya.yakin:
 			ad["al"] = "AL: " + oyun.esya.ad_ver(oyun.esya.yakin.tur)
 	if oyun.durum == "menu" and oyun.ekran != "":
-		_menu_ekrani()
 		return
 	ad["magaza"] = "MAĞAZA"
 	ad["karakter"] = "KARAKTER"

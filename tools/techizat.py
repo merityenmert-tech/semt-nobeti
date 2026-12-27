@@ -193,18 +193,76 @@ def aralik(a, b, n):
 
 SIYAH = (24, 24, 26)
 
+def tombul(ad, malz, orta, en, boy, derin, ust=0.82, alt=0.9, kok=0.0, n=32, adim=14):
+    """dikişli çanta gövdesi: yuvarlak köşeli kesit, altı dolgun, tepesi kubbeli, kumaş kırışıklı"""
+    ox, oy, oz = orta
+    bm = bmesh.new()
+    V = []
+    for i in range(adim + 1):
+        t = i/adim
+        z = oz - boy/2 + boy*t
+        ucu = max(0.0, 1.0 - abs(2*t - 1)**5)**0.35  # uçlar yuvarlanır
+        en_o = 1.0 if t < 0.55 else 1.0 + (ust - 1.0)*((t - 0.55)/0.45)**1.5
+        if t < 0.15:
+            en_o = alt + (1.0 - alt)*t/0.15
+        sis = 1.0 + 0.14*math.sin(math.pi*min(1.0, t*1.35))
+        w = en/2*en_o*(0.45 + 0.55*ucu)
+        d = derin/2*(sis if derin > 0.07 else 1.0)*(0.9 if t > 0.7 else 1.0)*(0.4 + 0.6*ucu)
+        sira = []
+        for j in range(n):
+            a = 2*math.pi*j/n
+            c, sn = math.cos(a), math.sin(a)
+            x = ox + w*math.copysign(abs(c)**0.55, c)
+            y = oy + d*math.copysign(abs(sn)**0.6, sn)
+            # sırta yaslanan yüz düz kalır, dış yüz bombelidir
+            if sn < 0:
+                y = max(y, oy - derin/2 + kok)
+            v = Vector((x, y, z))
+            kirisik = noise.noise(v*26.0)*0.0055 if 0.05 < t < 0.95 else 0.0
+            sira.append(bm.verts.new((x + c*kirisik, y + sn*kirisik, z)))
+        V.append(sira)
+    for a, b in zip(V, V[1:]):
+        for j in range(n):
+            bm.faces.new((a[j], a[(j+1) % n], b[(j+1) % n], b[j]))
+    bm.faces.new(V[0][::-1])
+    bm.faces.new(V[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return nesne(ad, bm, malz)
+
 def canta(g, kumas, en, boy, derin, z=1.32, ek=''):
     s = g.sirt(z)
-    y = s + derin/2 - 0.042
-    kutu('gogus_canta' + ek, (0, y, z), (en, derin, boy), kumas, 0.06)
-    kutu('gogus_kapak' + ek, (0, y + derin*0.12, z + boy/2 - 0.025), (en*1.04, derin*0.86, 0.085), kumas, 0.035)
-    kutu('gogus_cep' + ek, (0, y + derin/2 + 0.022, z - boy*0.14), (en*0.72, 0.055, boy*0.46), kumas, 0.022)
+    y = s + derin/2 - 0.03
+    kayis_m = mat((34, 34, 30), 0.85)
+    toka_m = mat((12, 12, 13), 0.35, 0.3)
+    fermuar = mat((150, 140, 100), 0.4, 0.8)
+    dis = y + derin/2*1.1  # dış yüz
+    tombul('gogus_canta' + ek, kumas, (0, y, z), en, boy, derin)
+    # tepe kapağı
+    tombul('gogus_kapak' + ek, kumas, (0, y + derin*0.08, z + boy*0.43), en*0.93, boy*0.24, derin*1.1, 0.85, 0.95)
+    # ön cep ve fermuarı
+    cz = z - boy*0.17
+    tombul('gogus_cep' + ek, kumas, (0, dis + 0.01, cz), en*0.7, boy*0.44, 0.06, 0.9, 0.92, 0.012)
+    boru('gogus_fermuar' + ek, [(-en*0.28, dis + 0.038, cz + boy*0.13), (0, dis + 0.046, cz + boy*0.15), (en*0.28, dis + 0.038, cz + boy*0.13)], 0.0042, fermuar)
+    kutu('gogus_cekme' + ek, (en*0.29, dis + 0.042, cz + boy*0.11), (0.012, 0.008, 0.03), toka_m, 0.003)
     for x in (-1, 1):
-        kutu('gogus_yan%d%s' % (x, ek), (x*(en/2 + 0.022), y, z - boy*0.16), (0.055, derin*0.66, boy*0.44), kumas, 0.022)
-        boru('gogus_toka%d%s' % (x, ek), [(x*en*0.22, y + derin*0.55, z + boy/2), (x*en*0.22, y + derin/2 + 0.052, z), (x*en*0.22, y + derin/2 + 0.04, z - boy*0.4)], 0.007, mat(SIYAH, 0.6))
+        # yan cepler ve kapakları
+        yx = x*(en/2 + 0.018)
+        tombul('gogus_yan%d%s' % (x, ek), kumas, (yx, y, z - boy*0.2), 0.062, boy*0.42, derin*0.7, 0.9, 0.9, -0.02)
+        tombul('gogus_yankapak%d%s' % (x, ek), kumas, (yx + x*0.003, y, z + boy*0.005), 0.07, 0.042, derin*0.74, 0.9, 0.95, -0.02)
+        # sıkıştırma kayışları ve tokalar
+        px = x*en*0.24
+        yol = [(px, y + derin*0.1, z + boy*0.56), (px, dis + 0.012, z + boy*0.36), (px, dis + 0.028, z + boy*0.12), (px, dis + 0.05, cz), (px, dis + 0.02, z - boy*0.42), (px, y, z - boy*0.52)]
+        boru('gogus_serit%d%s' % (x, ek), yol, 0.0075, kayis_m)
+        kutu('gogus_toka%d%s' % (x, ek), (px, dis + 0.034, z + boy*0.15), (0.034, 0.014, 0.03), toka_m, 0.005)
+        kutu('gogus_toka_%d%s' % (x, ek), (px, dis + 0.012, z + boy*0.355), (0.028, 0.012, 0.018), toka_m, 0.004)
         # omuz askısı: çantadan omzun üstünden göğse
         px = x*0.095
-        kayis(g, 'gogus_aski%d%s' % (x, ek), [(px, s, z + boy*0.3), (px, g.sirt(1.45)*0.6, g.omuz(px, 0.05)), (px, 0.0, g.omuz(px, 0.0)), (px, g.onu(1.45, px), 1.45), (px*1.2, g.onu(1.34, px*1.2), 1.34), (px*1.35, g.onu(1.24, px*1.35), 1.24)], 0.038, mat(SIYAH, 0.8))
+        kayis(g, 'gogus_aski%d%s' % (x, ek), [(px, s, z + boy*0.3), (px, g.sirt(1.45)*0.6, g.omuz(px, 0.05)), (px, 0.0, g.omuz(px, 0.0)), (px, g.onu(1.45, px), 1.45), (px*1.2, g.onu(1.34, px*1.2), 1.34), (px*1.35, g.onu(1.24, px*1.35), 1.24)], 0.042, kayis_m, 0.012)
+    # göğüs tokası
+    boru('gogus_gogusluk' + ek, [(-0.11, g.onu(1.34, -0.11) - 0.018, 1.34), (0, g.onu(1.34) - 0.024, 1.338), (0.11, g.onu(1.34, 0.11) - 0.018, 1.34)], 0.006, kayis_m)
+    kutu('gogus_gtoka' + ek, (0, g.onu(1.34) - 0.028, 1.338), (0.034, 0.012, 0.022), toka_m, 0.004)
+    # taşıma kulpu
+    boru('gogus_kulp' + ek, [(-0.035, y, z + boy*0.53), (-0.022, y, z + boy*0.6), (0.022, y, z + boy*0.6), (0.035, y, z + boy*0.53)], 0.008, kayis_m)
     return y
 
 def bere(g, renk):

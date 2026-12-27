@@ -19,6 +19,12 @@ var kim := 0
 var rakip_mi := false
 var govde_mat: ShaderMaterial
 var kafa_mat: ShaderMaterial
+var mi: MeshInstance3D
+var ten_temel := Color(0.62, 0.45, 0.36)
+var ten_carpan := Color.WHITE
+var giysi := {}
+var kusanili := [0, 0, 0]
+static var tenler := {}
 var savur := 0.0  # Haydar savurma (1 → 0)
 var nisan := 0.0  # silahın yukarı/aşağı açısı
 var sars := 0.0   # vurulunca gövdenin geriye savrulması
@@ -68,7 +74,7 @@ func kur(no: int, silah_turu: String, silah_mesh: Mesh, rakip := false) -> void:
 		eski.free()
 	kim = no
 	rakip_mi = rakip
-	var mi: MeshInstance3D = iskelet.find_children("*", "MeshInstance3D", true, false)[0]
+	mi = iskelet.find_children("*", "MeshInstance3D", true, false)[0]
 	mi.mesh = Gorunum.ag(no, mi, iskelet)
 	for i in mi.mesh.get_surface_count():
 		var ad := mi.mesh.surface_get_material(i).resource_name
@@ -88,6 +94,7 @@ func kur(no: int, silah_turu: String, silah_mesh: Mesh, rakip := false) -> void:
 			else:
 				sm = Gorunum.kafa(load(yol + ".jpg"), n, no >= 6)
 				kafa_mat = sm
+				ten_temel = _ten_rengi(no, load(yol + ".jpg"))
 			mi.set_surface_override_material(i, sm)
 			continue
 		var m := StandardMaterial3D.new()
@@ -144,37 +151,131 @@ func _tak(yol: String, grup: String) -> void:
 
 ## ganimet teçhizatı: kask, yelek, çanta seviyesi (0 = yok)
 func kusan(kask: int, yelek: int, canta: int) -> void:
-	for c in iskelet.get_children():
-		if c is BoneAttachment3D and c.get_meta("grup", "") == "ganimet":
-			iskelet.remove_child(c)
-			c.queue_free()
+	kusanili = [kask, yelek, canta]
+	_sil("ganimet")
 	if kask > 0:
 		_tak("res://ekipman/kask%d_%d.glb" % [kask, kim], "ganimet")
 	if yelek > 0:
 		_tak("res://ekipman/yelek%d_%d.glb" % [yelek, kim], "ganimet")
 	if canta > 0:
 		_tak("res://ekipman/canta%d_%d.glb" % [canta, kim], "ganimet")
-	# kask takılınca bere ve kulaklık, yelek ya da çanta takılınca eski sırt teçhizatı çıkar
-	for c in iskelet.get_children():
-		if c is BoneAttachment3D and c.get_meta("grup", "") == "kendi":
-			var p: String = c.get_meta("parca")
-			c.visible = not ((p == "kafa" and kask > 0) or (p == "gogus" and (yelek > 0 or canta > 0)))
+	_gorunurluk()
 
-func renk_giydir(kiyafet: String, ayakkabi: String, eldiven: String) -> void:
-	if not govde_mat:
-		return
-	var r := Gorunum.renkler(kiyafet, ayakkabi, eldiven)
-	for i in 4:
-		govde_mat.set_shader_parameter(["ust", "alt", "ayak", "el"][i], r[i])
+func _sil(grup: String) -> void:
+	for c in iskelet.get_children():
+		if c is BoneAttachment3D and c.get_meta("grup", "") == grup:
+			iskelet.remove_child(c)
+			c.queue_free()
+
+## sivil giyinince asker teçhizatı çıkar; şapka, kask, yelek üst üste binmez
+func _gorunurluk() -> void:
+	var sivil: bool = giysi.get("ust", "uniforma_ust") != "uniforma_ust"
+	var sapka: bool = giysi.get("sapka", "yok") != "yok"
+	var alt_sivil: bool = giysi.get("alt", "uniforma_alt") != "uniforma_alt"
+	var kemik := func(ad: String) -> Vector3: return iskelet.get_bone_global_rest(iskelet.find_bone(ad)).origin
+	var yeni := Gorunum.sade(kim, sivil, alt_sivil, kemik.call("Bip01 L Calf"), kemik.call("Bip01 L Foot"), kemik.call("Bip01 Pelvis").y + 0.07)
+	if mi.mesh != yeni:
+		var eskiler := []
+		for i in mi.mesh.get_surface_count():
+			eskiler.append(mi.get_surface_override_material(i))
+		mi.mesh = yeni
+		for i in eskiler.size():
+			mi.set_surface_override_material(i, eskiler[i])
+	var kask: bool = kusanili[0] > 0
+	for c in iskelet.get_children():
+		if not c is BoneAttachment3D:
+			continue
+		var grup: String = c.get_meta("grup", "")
+		var p: String = c.get_meta("parca", "")
+		if grup == "kendi":
+			c.visible = not (sivil or (alt_sivil and p.begins_with("diz")) or (p == "kafa" and (kask or sapka)) or (p == "gogus" and (kusanili[1] > 0 or kusanili[2] > 0)))
+		elif grup == "sapka":
+			c.visible = not kask
+	for i in mi.mesh.get_surface_count():
+		var ad := mi.mesh.surface_get_material(i).resource_name
+		if "body" in ad or "head" in ad:
+			continue
+		var gizle: bool = sivil or (("helmet" in ad or "equipment" in ad) and sapka) or ("equipment" in ad and kusanili[1] > 0)
+		var m := mi.get_surface_override_material(i) as StandardMaterial3D
+		if m:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR if gizle else BaseMaterial3D.TRANSPARENCY_DISABLED
+			m.alpha_scissor_threshold = 0.5
+			m.albedo_color.a = 0.0 if gizle else 1.0
+
+static func _ten_rengi(no: int, doku: Texture2D) -> Color:
+	if not tenler.has(no):
+		var im := doku.get_image()
+		if im.is_compressed():
+			im.decompress()
+		# yanaklardan örnek: en sık görülen açık ton
+		var ornek := []
+		for u in [0.44, 0.47, 0.53, 0.56]:
+			for w in [0.2, 0.24, 0.36, 0.4]:
+				ornek.append(im.get_pixel(int(u * im.get_width()), int(w * im.get_height())))
+		ornek.sort_custom(func(a, b): return a.get_luminance() < b.get_luminance())
+		var t := Color(0, 0, 0)
+		for c in ornek.slice(6, 12):
+			t += c
+		tenler[no] = Color(t.r / 6.0, t.g / 6.0, t.b / 6.0)
+	return tenler[no]
+
+## üst, alt, ayakkabı, eldiven, şapka, gözlük, atkı (verilmeyen: üniforma)
+func kiyafetle(secim: Dictionary) -> void:
+	giysi = Profil.BOS.duplicate()
+	for k in giysi:
+		giysi[k] = secim.get(k, giysi[k])
+	var ten := Color(ten_temel.r * ten_carpan.r, ten_temel.g * ten_carpan.g, ten_temel.b * ten_carpan.b)
+	if govde_mat:
+		var bel := iskelet.get_bone_global_rest(iskelet.find_bone("Bip01 Pelvis")).origin.y + 0.07
+		Gorunum.giydir(govde_mat, giysi, bel)
+		govde_mat.set_shader_parameter("ten_renk", ten)
+	_sil("sapka")
+	_sil("aksesuar")
+	_sil("ayakkabi")
+	if giysi.sapka != "yok":
+		_tak("res://giyim/%s_%d.glb" % [giysi.sapka, kim], "sapka")
+	for k in ["gozluk", "atki"]:
+		if giysi[k] != "yok":
+			_tak("res://giyim/%s_%d.glb" % [giysi[k], kim], "aksesuar")
+	if giysi.ayakkabi != "bot":
+		for yan in ["L", "R"]:
+			_ayakkabi_tak(yan, "res://giyim/%s.glb" % giysi.ayakkabi, ten)
+	_gorunurluk()
+
+func _ayakkabi_tak(yan: String, yol: String, ten: Color) -> void:
+	var ayak := iskelet.find_bone("Bip01 %s Foot" % yan)
+	var o := iskelet.get_bone_global_rest(ayak).origin
+	var u := iskelet.get_bone_global_rest(iskelet.find_bone("Bip01 %s Toe0" % yan)).origin - o
+	var olcek := clampf(Vector2(u.x, u.z).length() / 0.138, 0.88, 1.06)
+	var s: Node = load(yol).instantiate()
+	for p in s.find_children("*", "MeshInstance3D", true, false):
+		var t := BoneAttachment3D.new()
+		t.bone_name = "Bip01 %s Foot" % yan
+		t.set_meta("grup", "ayakkabi")
+		iskelet.add_child(t)
+		p.get_parent().remove_child(p)
+		p.owner = null
+		t.add_child(p)
+		var yer_ := Transform3D(Basis(Vector3.UP, atan2(u.x, u.z) * 0.8) * Basis.from_scale(Vector3.ONE * olcek), Vector3(o.x, 0, o.z))
+		p.transform = iskelet.get_bone_global_rest(ayak).affine_inverse() * yer_
+		p.visibility_range_end = 90.0
+		for i in p.mesh.get_surface_count():
+			var m: Material = p.mesh.surface_get_material(i)
+			if m.resource_name == "ten":
+				var k: StandardMaterial3D = m.duplicate()
+				k.albedo_color = ten
+				p.set_surface_override_material(i, k)
+	s.free()
 
 ## oyuncunun kayıtlı görünümü
 func giyin(v: Dictionary) -> void:
-	renk_giydir(v.kiyafet, v.ayakkabi, v.eldiven)
 	var ten: Color = Profil.TEN[v.ten][1]
+	ten_carpan = ten
 	if kafa_mat:
 		kafa_mat.set_shader_parameter("ten", Vector3(ten.r, ten.g, ten.b))
 		for k in [["sac", Profil.SAC[v.sac][1]], ["goz", Profil.GOZ[v.goz][1]]]:
 			kafa_mat.set_shader_parameter(k[0], k[1] if k[1] != null else Color(0, 0, 0, 0))
+	kiyafetle(v)
 	var y: float = Profil.OLCU.yapi[v.yapi][1]
 	scale = Vector3(y, Profil.OLCU.boy[v.boy][1], y)
 	var yz: float = Profil.OLCU.yuz[v.yuz][1]

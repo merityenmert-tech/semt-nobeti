@@ -51,7 +51,16 @@ def yelek(g, sev):
     k = mat(renk, 0.85, desen=desen)
     s = mat(SIYAH, 0.6)
     pay = 0.006 + sev*0.005
-    sargi('gogus_yelek', g, g.govde, aralik(1.12 - 0.02*sev, 1.40, 9), -math.pi, math.pi, k, pay, 0.01, kalin=0.012)
+    z0, z1 = 1.09 - 0.02*sev, 1.39
+    on, arka = g.onu(1.24) - pay - 0.018, g.sirt(1.28) + pay
+    tombul('gogus_yelek', k, (0, (on + arka)/2, (z0 + z1)/2), 0.3 + sev*0.014, z1 - z0, arka - on, 0.72, 0.95)
+    # dikili şeritler ve ön cepler
+    for i in range(4):
+        zz = z0 + 0.05 + i*0.045
+        boru('gogus_dikis%d' % i, [(-0.12, on - 0.004, zz), (0, on - 0.016, zz), (0.12, on - 0.004, zz)], 0.005, s)
+    if sev == 1:
+        for x in (-0.07, 0.07):
+            tombul('gogus_cep%d' % int(x*100), k, (x, on - 0.014, z0 + 0.07), 0.095, 0.1, 0.045, 0.9, 0.92)
     z = 1.30
     for yon, ad in ((-1, 'on'), (1, 'arka')):
         y = (g.onu(z) - pay - 0.008) if yon < 0 else (g.sirt(z) + pay + 0.008)
@@ -68,11 +77,19 @@ def yelek(g, sev):
             kutu('gogus_omuzluk%d' % x, (x*(g.d['kolL'][0] - 0.02), 0.012, g.omuz(x*(g.d['kolL'][0] - 0.025))), (0.1, 0.13, 0.045), k, 0.02, Matrix.Rotation(x*0.45, 3, 'Y'))
 
 def sirtcanta(g, sev):
-    renk, desen, en, boy, derin = {1: ((150, 40, 40), None, 0.24, 0.28, 0.09), 2: ((92, 100, 66), YESIL, 0.3, 0.4, 0.15), 3: ((60, 58, 46), ((34, 32, 26), (104, 98, 74)), 0.37, 0.52, 0.2)}[sev]
+    renk, desen, en, boy, derin = {1: ((128, 58, 40), None, 0.25, 0.3, 0.1), 2: ((92, 100, 66), YESIL, 0.3, 0.4, 0.15), 3: ((96, 82, 56), ((48, 44, 32), (128, 112, 78)), 0.34, 0.5, 0.19)}[sev]
     k = mat(renk, 0.9, desen=desen)
-    y = canta(g, k, en, boy, derin, 1.31)
+    y = canta(g, k, en, boy, derin, 1.29)
+    dis = y + derin*0.55
+    if sev >= 2:
+        # dikili şeritler
+        for i in range(3):
+            zz = 1.29 + boy*(0.2 - i*0.075)
+            boru('gogus_molle%d' % i, [(-en*0.2, dis + 0.016, zz), (0, dis + 0.02, zz), (en*0.2, dis + 0.016, zz)], 0.006, mat((60, 62, 44), 0.9))
     if sev == 3:
-        rulo('gogus_rulo', 1.31 + boy/2 + 0.05, y + 0.01, en + 0.06, 0.055, mat((70, 80, 52), 0.95))
+        # tepede yatak rulosu, altta mat
+        rulo('gogus_rulo', 1.29 + boy*0.58 + 0.035, y, en*1.08, 0.055, mat((76, 86, 56), 0.95))
+        tombul('gogus_alt', k, (0, y + 0.02, 1.29 - boy*0.58), en*0.84, 0.11, derin*0.8)
 
 for no in range(8):
     for sev in (1, 2, 3):

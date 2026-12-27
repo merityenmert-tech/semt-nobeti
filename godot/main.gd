@@ -74,7 +74,6 @@ var alan_disi := false
 var kat_b := -1        # oyuncunun içinde ya da çatısında olduğu bina
 var kazanc := [0, 0]   # bu görevde kazanılan para ve tecrübe
 var ekran := ""        # menüde: "", "magaza", "karakter"
-var onizleme: Asker
 var med := 1
 var bomba := 2
 var yukselis := 0.0
@@ -346,19 +345,13 @@ func kusan(tur: String, sev: int) -> bool:
 ## bulunan kıyafet, ayakkabı ya da eldiven (kalıcı olur)
 func kiyafet_al(ad: String) -> void:
 	var v := Profil.yukle()
-	if ad == "spor":
-		v.ayakkabi = "spor"
-		if not Profil.var_mi("spor_ayakkabi"):
-			v.alinan.append("spor_ayakkabi")
-	else:
-		if ad == "eldiven":
-			v.eldiven = "var"
-		else:
-			v.kiyafet = ad
-		if not Profil.var_mi(ad):
-			v.alinan.append(ad)
+	var parcalar: Array = Profil.SET[ad].values() if Profil.SET.has(ad) else (["spor_beyaz"] if ad == "spor" else [ad])
+	for p in parcalar:
+		if not Profil.var_mi(p):
+			v.alinan.append(p)
+		Profil.giy(p)
 	Profil.kaydet()
-	ben.renk_giydir(v.kiyafet, v.ayakkabi, v.eldiven)
+	ben.kiyafetle(v)
 	bilgi(Esya.KIYAFET_AD[ad] + " giyildi")
 
 func sopa_degistir() -> void:
@@ -541,7 +534,7 @@ func basla() -> void:
 			"kiyafet": ["", "", "", "", "", "sporcu", "sivil", "gece"].pick_random()}
 		a.kusan(d.kask, d.yelek, d.canta)
 		if d.kiyafet != "":
-			a.renk_giydir(d.kiyafet, "spor" if d.kiyafet == "sporcu" else "bot", "yok")
+			a.kiyafetle(Profil.SET[d.kiyafet])
 		dusmanlar.append(d)
 	bilgi("Helikopterden istediğin yerde ATLA")
 
@@ -608,27 +601,6 @@ func _parasut_ac() -> void:
 		var ip := _kutu(parasut, Vector3(0.015, 0.015, uc.distance_to(Vector3(0, 1.5, 0))), (uc + Vector3(0, 1.5, 0)) / 2.0, Color(0.1, 0.1, 0.1))
 		ip.look_at_from_position(ip.position, uc, Vector3.RIGHT)
 
-## karakter ekranında askeri karşıdan gösterir
-func _onizle(dt: float) -> void:
-	if onizleme == null:
-		var k: Array = KAHRAMAN[kahraman]
-		onizleme = Asker.new()
-		add_child(onizleme)
-		onizleme.kur(k[1], k[2], silah_mesh[k[2]])
-		onizleme.giyin(Profil.yukle())
-		onizleme.kusan(Profil.baslangic("kask"), Profil.baslangic("yelek"), Profil.baslangic("canta"))
-		onizleme.position = poz
-		for i in 16:
-			var f := Vector3(sin(i * TAU / 16), 0, cos(i * TAU / 16))
-			if not dolu(poz.x + f.x * 3.2, poz.z + f.z * 3.2, 0.4):
-				onizleme.rotation.y = i * TAU / 16
-				break
-	var f := Vector3(sin(onizleme.rotation.y), 0, cos(onizleme.rotation.y))
-	var sag := Vector3(-f.z, 0, f.x)
-	kam.fov = 46
-	kam.position = poz + f * 3.1 + Vector3(0, 1.25, 0)
-	kam.look_at(poz + Vector3(0, 0.95, 0) - sag * 0.75)
-
 # ---------- her kare ----------
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
@@ -639,12 +611,8 @@ func _process(dt: float) -> void:
 	surukle -= dt
 	_trafik(dt)
 	hava.izle(kam, dt)
-	if durum == "menu" and ekran == "karakter":
-		_onizle(dt)
-		return
-	if onizleme:
-		onizleme.queue_free()
-		onizleme = null
+	if durum == "menu" and ekran != "":
+		return  # mağaza ve gardırop kendi vitrinini çizer
 	if durum == "menu":
 		var a := zaman * 0.06
 		kam.position = poz + Vector3(sin(a) * 30, 16, cos(a) * 30)
@@ -712,7 +680,7 @@ func _process(dt: float) -> void:
 			hiz *= 0.85
 		elif hava.tur == "firtina":
 			hiz *= 0.92
-		if Profil.yukle().ayakkabi == "spor":
+		if Profil.yukle().ayakkabi.begins_with("spor"):
 			hiz *= 1.09
 		var eski := poz
 		if gir.length() > 0.12:
@@ -1058,7 +1026,7 @@ func _savur() -> void:
 
 func yeniden_doldur() -> void:
 	if ben and ben.tur != "haydar" and doldur <= 0 and yedek > 0 and mermi < SILAH[ben.tur][3]:
-		doldur = SILAH[ben.tur][5] * (0.75 if Profil.yukle().eldiven == "var" else 1.0)
+		doldur = SILAH[ben.tur][5] * (0.75 if Profil.yukle().eldiven != "yok" else 1.0)
 		_ses("sarjor", poz + Vector3(0, 1.2, 0), -4.0)
 
 func _olum(d: Dictionary, yon: Vector3, vurulan_y: float, benim := true) -> void:

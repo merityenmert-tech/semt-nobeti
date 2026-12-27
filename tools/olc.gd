@@ -15,6 +15,7 @@ func _init():
 		# kemiğe göre köşe noktaları
 		var v := {}
 		var ucgen := []
+		var bas := []  # yalnız baş yüzeyi (miğfersiz)
 		for s in mi.mesh.get_surface_count():
 			var a = mi.mesh.surface_get_arrays(s)
 			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -22,6 +23,9 @@ func _init():
 			var ws = a[Mesh.ARRAY_WEIGHTS]
 			var n: int = bs.size() / vs.size()
 			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			if "head" in mi.mesh.surface_get_material(s).resource_name:
+				for q in vs:
+					bas.append([snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001)])
 			for i in ix.size():
 				var q: Vector3 = vs[ix[i]]
 				ucgen.append_array([snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001)])
@@ -36,6 +40,7 @@ func _init():
 				if not v.has(ad): v[ad] = []
 				v[ad].append([snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)])
 		d["v"] = v
+		d["bas"] = bas
 		d["ucgen"] = ucgen
 		var t: Transform3D = sk.global_transform
 		d["iskelet"] = str(t)
