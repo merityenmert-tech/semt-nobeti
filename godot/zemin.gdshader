@@ -30,7 +30,7 @@ void fragment(){
 		a=mix(ot,tp,toprak);
 		float camur=toprak*islak;a=mix(a,vec3(.06,.036,.018),camur*.85);ro=mix(ro,.18+.5*nse(wp.xz*2.2),camur);
 		t2=vec3((nse(wp.xz*6.)-.5)*.7,(nse(wp.zx*6.)-.5)*.7,1.);
-	}else if(c.r<.85){a=texture(kaldirim,wp.xz/2.6).rgb*.55*mix(vec3(1.),c*1.6,.3);t2=texture(kaldirim_n,wp.xz/2.6).rgb*2.-1.;}
+	}else if(c.r<.85){a=texture(kaldirim,wp.xz/2.6).rgb*.5*mix(vec3(1.),c*1.6,.3);t2=texture(kaldirim_n,wp.xz/2.6).rgb*2.-1.;}
 	else a=c*c*.6;
 	a*=.9+.2*nse(wp.xz*.35);
 	// ıslaklık ve su birikintileri

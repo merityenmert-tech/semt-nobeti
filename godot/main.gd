@@ -12,7 +12,7 @@ static var secili_oto := true
 var deniz: Dictionary
 var hava: Hava
 var ortam: Environment
-var gok: ProceduralSkyMaterial
+var gok: ShaderMaterial
 var gunes: DirectionalLight3D
 var H: Dictionary
 var solid: PackedByteArray
@@ -130,6 +130,7 @@ func _ready() -> void:
 	add_child(kat)
 	kat.kesilecek = kesilecek
 	kat.kur(kapilar)
+	kesilecek.append_array(Cephe.kur(self, kat))
 	surus = Surus.new()
 	surus.oyun = self
 	add_child(surus)
@@ -146,23 +147,31 @@ func _ready() -> void:
 		_sinama()
 
 func _isik() -> void:
-	var gk := ProceduralSkyMaterial.new()
+	var gk := ShaderMaterial.new()
+	gk.shader = load("res://gok.gdshader")
 	gok = gk
-	gk.sky_top_color = Color(0.22, 0.42, 0.74)
-	gk.sky_horizon_color = Color(0.66, 0.74, 0.83)
-	gk.ground_horizon_color = Color(0.62, 0.66, 0.7)
-	gk.ground_bottom_color = Color(0.22, 0.21, 0.2)
+	gk.set_shader_parameter("ust", Color(0.2, 0.42, 0.78))
+	gk.set_shader_parameter("ufuk", Color(0.84, 0.8, 0.74))
 	var sky := Sky.new()
 	sky.sky_material = gk
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 1.15
+	# gölgeler mosmor kalmasın: sıcak gri dolgu ışığı
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.62, 0.62, 0.64)
+	e.ambient_light_energy = 1.05
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_white = 1.8
-	e.tonemap_exposure = 0.95
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_white = 4.0
+	e.tonemap_exposure = 0.82
+	e.glow_enabled = true
+	e.glow_intensity = 0.35
+	e.glow_bloom = 0.04
+	e.glow_hdr_threshold = 1.3
+	e.adjustment_enabled = true
+	e.adjustment_contrast = 1.02
+	e.adjustment_saturation = 1.12
 	ortam = e
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.66, 0.74, 0.83)
@@ -172,9 +181,9 @@ func _isik() -> void:
 	we.environment = e
 	add_child(we)
 	var g := DirectionalLight3D.new()
-	g.rotation_degrees = Vector3(-42, -137, 0)
-	g.light_color = Color(1.0, 0.93, 0.82)
-	g.light_energy = 1.05
+	g.rotation_degrees = Vector3(-34, -137, 0)
+	g.light_color = Color(1.0, 0.86, 0.66)
+	g.light_energy = 1.2
 	g.shadow_enabled = true
 	g.directional_shadow_max_distance = 90
 	g.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

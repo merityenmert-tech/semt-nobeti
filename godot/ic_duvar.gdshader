@@ -6,5 +6,5 @@ varying vec3 wp;
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
 void fragment(){
 	if(kesik(wp))discard;
-	ALBEDO=renk.rgb; EMISSION=renk.rgb*isik; ROUGHNESS=.9;
+	ALBEDO=renk.rgb*COLOR.rgb; EMISSION=ALBEDO*isik; ROUGHNESS=.9;
 }
