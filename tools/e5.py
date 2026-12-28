@@ -24,24 +24,26 @@ def sor(q):
 
 # ---- güzergâh ----
 yollar = sor('way["highway"~"^(motorway|trunk|motorway_link|trunk_link|primary|primary_link)$"](40.955,28.69,41.075,29.09);out body geom qt;')
-dugum, komsu = {}, {}
+dugum, komsu, d100 = {}, {}, set()
 for w in yollar:
     t = w.get('tags', {})
     ref = t.get('ref', '')
     ceza = 1.0 if 'D100' in ref.replace(' ', '') else (1.6 if t['highway'].startswith(('trunk', 'motorway')) else 4.0)
     tek = t.get('oneway') == 'yes' or t['highway'].startswith('motorway')
     n = w['nodes']
+    if ceza == 1.0 and t['highway'] in ('trunk', 'motorway'):
+        d100.update(n)
     for i, (nid, g) in enumerate(zip(n, w['geometry'])):
         dugum[nid] = xz(g['lat'], g['lon'])
     for a, b in zip(n, n[1:]):
         l = math.dist(dugum[a], dugum[b])
         bilgi = (l * ceza, l, 1 if t.get('bridge') else 0, t.get('name', ''))
         komsu.setdefault(a, []).append((b, bilgi))
-        if not tek:
-            komsu.setdefault(b, []).append((a, bilgi))
+        # ters yön son çare olarak çok pahalı: ara nokta yanlış şeride düşse de güzergâh kurulur
+        komsu.setdefault(b, []).append((a, bilgi if not tek else (bilgi[0] * 8, *bilgi[1:])))
 def yakin(lat, lon, anayol=True):
     p = xz(lat, lon)
-    return min((k for k in komsu), key=lambda k: math.dist(dugum[k], p))
+    return min((k for k in komsu), key=lambda k: math.dist(dugum[k], p) + (0 if k in d100 else 150))
 def yol_bul(a, b):
     uz, once, k = {a: 0}, {}, [(0, a)]
     while k:
@@ -63,6 +65,7 @@ ids = [yakin(*p) for p in ARA]
 hat = []
 for a, b in zip(ids, ids[1:]):
     p = yol_bul(a, b)
+    print('parça', round(sum(math.dist(dugum[u[0]], dugum[v[0]]) for u, v in zip(p, p[1:])) / 1000, 1) if p else None, flush=True)
     if not p: sys.exit('güzergâh kurulamadı %s %s' % (ll(*dugum[a]), ll(*dugum[b])))
     hat += p[1 if hat else 0:]
 ham = [(dugum[i][0], dugum[i][1], br, ad) for i, br, ad in hat]
@@ -73,6 +76,7 @@ for (x0, z0, _, _), (x1, z1, br, ad) in zip(ham, ham[1:]):
     while d <= l:
         S.append((x0 + (x1 - x0) * d / l, z0 + (z1 - z0) * d / l, br, ad)); d += 8.0
     artik = d - l
+for p, i in zip(ARA, ids): print('ara', p, '->', tuple(round(v, 4) for v in ll(*dugum[i])), i in d100)
 print('güzergâh km', len(S) * 8 / 1000, flush=True)
 
 # ---- yükseklik ----
