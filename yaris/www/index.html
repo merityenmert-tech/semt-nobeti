@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>İstanbul E-5</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;color:#fff;touch-action:none}
+canvas{display:block}
+#c{position:fixed;inset:0;width:100%;height:100%}
+.hud{position:fixed;text-shadow:0 1px 4px #000a;pointer-events:none}
+#harita{left:2vw;top:2vh;width:30vh;height:30vh}
+#bilgi{left:calc(3vw + 30vh);top:3vh;font-size:3.6vh;line-height:1.35}
+#semt{font-size:5vh;font-weight:800}
+#profil{width:40vh;height:8vh;margin-top:1vh}
+#skor{right:3vw;top:3vh;text-align:right;font-size:4vh}
+#skor b{display:block;font-size:7vh}
+#yer{left:0;right:0;top:20vh;text-align:center;font-size:8vh;font-weight:800;opacity:0;transition:opacity .6s}
+#kil{left:0;right:0;top:36vh;text-align:center;font-size:5vh;font-weight:700;color:#8fe8ff;opacity:0;transition:opacity .25s}
+#kil span{background:#0a1a2acc;padding:.6vh 2vw;border-radius:1vh}
+#kadran{right:calc(2vw + 46vh);bottom:2vh;width:28vh;height:28vh}
+.tus{position:fixed;border-radius:50%;background:#0006;border:.4vh solid #fff5;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:4vh;width:21vh;height:21vh}
+.tus.on{background:#fff5}
+#sol{left:3vw;bottom:5vh}#sag{left:calc(3vw + 25vh);bottom:5vh}
+#gaz{right:2vw;bottom:5vh;background:#17803a99;width:25vh;height:25vh}
+#fren{right:calc(2vw + 28vh);bottom:3vh;background:#b3261e99;width:17vh;height:17vh;font-size:3.4vh}
+#nitro{right:5vw;bottom:34vh;background:#1565c099;width:16vh;height:16vh;font-size:3.2vh}
+#nitro i{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.kucuk{position:fixed;top:17vh;right:3vw;background:#0007;padding:1.2vh 2vw;border-radius:1vh;font-size:3.4vh;font-weight:700}
+#menu{position:fixed;inset:0;background:linear-gradient(90deg,#000c,#0004 60%,#0000);display:flex;flex-direction:column;justify-content:center;padding-left:7vw;gap:1.7vh}
+#menu h1{font-size:10vh;line-height:1;color:#ffc43d}
+#menu p{font-size:3.8vh;max-width:60vw}
+.sec{display:flex;gap:1.5vw;flex-wrap:wrap}
+.sec button,#basla{border:0;border-radius:1.4vh;background:#fff2;color:#fff;font-size:4vh;padding:1.6vh 2.6vw;font-weight:700}
+.sec button.on{background:#e0901f}
+#basla{background:#ffc43d;color:#201400;font-size:6vh;align-self:flex-start;padding:2.4vh 6vw}
+#kaynak{font-size:2.6vh;opacity:.7}
+.gizli{display:none!important}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="oyun" class="gizli">
+<canvas class="hud" id="harita" width="300" height="300"></canvas>
+<div class="hud" id="bilgi"><div id="semt"></div><div id="kalan"></div><canvas id="profil" width="400" height="80"></canvas></div>
+<div class="hud" id="skor"><b id="puan">0</b><span id="sure">0:00</span></div>
+<div class="hud" id="yer"></div><div class="hud" id="kil"></div>
+<canvas class="hud" id="kadran" width="280" height="280"></canvas>
+<div class="tus" id="sol">◄</div><div class="tus" id="sag">►</div>
+<div class="tus" id="gaz">GAZ</div><div class="tus" id="fren">FREN</div><div class="tus" id="nitro"><i></i>NİTRO</div>
+<div class="kucuk" id="durdur">MENÜ</div>
+</div>
+<div id="menu">
+<h1>İSTANBUL<br>E-5</h1>
+<p id="aciklama">Avcılar’dan Kadıköy’e: gerçek güzergâh, gerçek bina yerleri, trafik ve metrobüs.</p>
+<div class="sec" id="s-bas"><button data-v="0" class="on">Avcılar</button><button data-v="0.33">Merter</button><button data-v="0.55">Haliç</button><button data-v="0.74">Boğaz Köprüsü</button></div>
+<div class="sec" id="s-trafik"><button data-v="0.55">Az trafik</button><button data-v="1" class="on">Normal</button><button data-v="1.6">Yoğun</button></div>
+<div class="sec" id="s-vakit"><button data-v="sabah">Sabah</button><button data-v="aksam" class="on">Gün batımı</button><button data-v="gece">Gece</button></div>
+<div class="sec" id="s-gaz"><button data-v="0" class="on">Gaz düğmeyle</button><button data-v="1">Otomatik gaz</button></div>
+<button id="basla">BAŞLA</button>
+<div id="kaynak">Harita verisi © OpenStreetMap katkıcıları (ODbL) · three.js (MIT)</div>
+</div>
+<script src="three.min.js"></script>
+<script src="veri.js"></script>
+<script src="araclar.js"></script>
+<script src="dunya.js"></script>
+<script src="oyun.js"></script>
+</body></html>

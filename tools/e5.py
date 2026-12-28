@@ -77,6 +77,14 @@ for (x0, z0, _, _), (x1, z1, br, ad) in zip(ham, ham[1:]):
         S.append((x0 + (x1 - x0) * d / l, z0 + (z1 - z0) * d / l, br, ad)); d += 8.0
     artik = d - l
 for p, i in zip(ARA, ids): print('ara', p, '->', tuple(round(v, 4) for v in ll(*dugum[i])), i in d100)
+# kavşak döngülerini ve geri dönüşleri kes
+i = 0
+while i < len(S):
+    for j in range(min(len(S) - 1, i + 420), i + 6, -1):
+        if math.hypot(S[j][0] - S[i][0], S[j][1] - S[i][1]) < 34:
+            del S[i + 1:j]
+            break
+    i += 1
 print('güzergâh km', len(S) * 8 / 1000, flush=True)
 
 # ---- yükseklik ----
@@ -96,8 +104,8 @@ def cizgi(a, b):
     nok = S[a:b:20] + [S[min(b, len(S)) - 1]]
     return ','.join('%.5f,%.5f' % ll(p[0], p[1]) for p in nok)
 binalar, gorulen = [], set()
-for a in range(0, len(S), 500):
-    for w in sor('way["building"](around:190,%s);out tags geom qt;' % cizgi(a, a + 501)):
+for a in range(0, len(S), 250):
+    for w in sor('way["building"](around:420,%s);out tags geom qt;' % cizgi(a, a + 251)):
         if w['id'] in gorulen or len(w.get('geometry', [])) < 4: continue
         gorulen.add(w['id'])
         p = [xz(g['lat'], g['lon']) for g in w['geometry'][:-1]]
@@ -153,13 +161,16 @@ C = 60
 hucre = set()
 for x, z, _, _ in S[::6]:
     i0, j0 = int(x // C), int(z // C)
-    for i in range(i0 - 22, i0 + 23):
-        for j in range(j0 - 22, j0 + 23): hucre.add((i, j))
+    for i in range(i0 - 40, i0 + 41):
+        for j in range(j0 - 40, j0 + 41): hucre.add((i, j))
 su = []
 for i, j in hucre:
     x, z = (i + .5) * C, (j + .5) * C
     if any(a <= x <= b and c <= z <= d and icinde(x, z, g) for a, b, c, d, g in kutu) or (seg and deniz_mi(x, z)):
         su.append((i, j))
+# ince şeritler (kıyı ucu hataları) ayıklanır
+kume = set(su)
+su = [(i, j) for i, j in su if sum((i + a, j + b) in kume for a in (-1, 0, 1) for b in (-1, 0, 1)) >= 5]
 print('su hücresi', len(su), 'bina', len(binalar), flush=True)
 
 yesil = []
