@@ -30,6 +30,11 @@ public class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
+    // geri tuşu yarışı kapatmasın: önce oyun menüsü açılır
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("window.geriTusu ? window.geriTusu() : false", cevap -> { if (!"true".equals(cevap)) finish(); });
+    }
+
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
 }

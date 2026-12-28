@@ -127,8 +127,9 @@ const Sinema = (() => {
   function aracIsiklari(m, oyuncu) {
     const L = m.userData.uz / 2, W = m.userData.gen * .34;
     for (const x of [-W, W]) {
-      const on = hale('#dfe8ff', oyuncu ? .45 : .8, 1.6), arka = hale('#ff2418', oyuncu ? .65 : .8, 2);
+      const on = hale('#dfe8ff', oyuncu ? .45 : .8, 1.6), arka = hale('#ff2418', oyuncu ? .4 : .8, oyuncu ? 1 : 1.8);
       on.position.set(x, .72, L + .1); arka.position.set(x, .82, -L - .1); m.add(on, arka);
+      (m.userData.haleler || (m.userData.haleler = [])).push(on, arka);
       if (oyuncu) { const k = huzme(.1, 1.5, 14, '#cfdcff', .16); k.position.set(x, .68, L); k.rotation.x = -Math.PI / 2 + .045; m.add(k); (m.userData.huzme || (m.userData.huzme = [])).push(k); }
     }
   }
@@ -209,7 +210,7 @@ const Sinema = (() => {
     if (gece) {
       lambaKur(); aracIsiklari(araba, true);
       // oyuncunun arabası karanlıkta kaybolmasın diye arkadan yumuşak dolgu ışığı
-      const d = new T.PointLight('#9db4ff', 14, 11, 1.6); d.position.set(1.5, 3.2, -3.6); araba.add(d);
+      const d = new T.PointLight('#d5d9e4', 8, 11, 1.6); d.position.set(1.5, 3.2, -3.6); araba.add(d);
     }
   }
 
