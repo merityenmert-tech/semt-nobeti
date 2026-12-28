@@ -1,0 +1,19 @@
+name: Yarış harita verisi
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/yaris-veri.yml, tools/e5.py]
+permissions:
+  contents: write
+jobs:
+  indir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p yaris/www && python3 -u tools/e5.py
+      - name: Kaydet
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add yaris/www/veri.js && git commit -m "E-5 harita verisi (© OpenStreetMap katkıcıları)" && git pull --rebase && git push
