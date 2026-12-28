@@ -106,11 +106,11 @@ func birak(tur: String, yer: Vector3, icerik := []) -> void:
 		s.height = 0.25
 		_mesh(n, s, Vector3(0, 0.13, 0), _mt(Color(0.2, 0.27, 0.13), 0, 0.6))
 	var t := TorusMesh.new()
-	t.inner_radius = 0.56
-	t.outer_radius = 0.64
+	t.inner_radius = 0.34
+	t.outer_radius = 0.385
 	t.rings = 24
 	t.ring_segments = 6
-	var h := _mesh(n, t, Vector3(0, 0.02, 0), _mt(renk, 1.6))
+	var h := _mesh(n, t, Vector3(0, 0.02, 0), _mt(renk, 0.9))
 	h.scale.y = 0.25
 	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	liste.append({"n": n, "tur": tur, "icerik": icerik.duplicate()})

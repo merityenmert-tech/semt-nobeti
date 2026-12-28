@@ -19,6 +19,66 @@ func kur() -> void:
 			arabalar.erase(a)
 			a.n.queue_free()
 	_otobus_kur()
+	_yollari_ac()
+
+## trafik şeridinin ya da metrobüs hattının üstüne park edilmiş araçlar kaldırılır
+func _yollari_ac() -> void:
+	var seritler := []
+	for k in oyun.kenar:
+		var a: Vector2 = k[0]
+		var b: Vector2 = k[1]
+		var n := (b - a).normalized()
+		var sag := Vector2(-n.y, n.x) * 1.6
+		seritler.append([a + sag, b + sag, 1.9])
+		seritler.append([a - sag, b - sag, 1.9])
+	for yol in oyun.H.get("otobus", []):
+		for i in yol.size() - 1:
+			seritler.append([Vector2(yol[i][0], yol[i][1]), Vector2(yol[i + 1][0], yol[i + 1][1]), 2.6])
+	for a in arabalar.duplicate():
+		if a.trafik:
+			continue
+		var p := Vector2(a.n.position.x, a.n.position.z)
+		for s in seritler:
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1])) < s[2]:
+				arabalar.erase(a)
+				a.n.queue_free()
+				break
+
+## verilen noktanın bir aracın içine ne kadar girdiği (0: dışında)
+func engel(p: Vector3, r: float, haric = null) -> float:
+	if p.y > 1.4:
+		return 0.0
+	var en := 0.0
+	for a in arabalar:
+		var n: Node3D = a.n
+		var dx := p.x - n.position.x
+		var dz := p.z - n.position.z
+		if absf(dx) > 4.0 or absf(dz) > 4.0 or is_same(a, arac) or (haric and is_same(a, haric)):
+			continue
+		var t: Dictionary = Arac.TIP[a.tip]
+		en = maxf(en, _ic(dx, dz, n.rotation.y, t.uz + r, t.gen + r))
+	for o in otobusler:
+		var dx: float = p.x - o.n.position.x
+		var dz: float = p.z - o.n.position.z
+		if absf(dx) < 11.0 and absf(dz) < 11.0:
+			en = maxf(en, _ic(dx, dz, o.n.rotation.y, 8.9 + r, 1.3 + r))
+	return en
+
+func _ic(dx: float, dz: float, aci: float, uz: float, gen: float) -> float:
+	var s := sin(aci)
+	var c := cos(aci)
+	return maxf(0.0, minf(uz - absf(dx * s + dz * c), gen - absf(dx * c - dz * s)))
+
+## sürülen aracın gövde noktalarından kaçı başka bir aracın içinde
+func _arac_carpar(p: Vector3, f: Vector3) -> int:
+	var t: Dictionary = Arac.TIP[arac.tip]
+	var sag := Vector3(-f.z, 0, f.x)
+	var adet := 0
+	for u in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+		for v in [-1.0, 1.0]:
+			if engel(p + f * (u * t.uz) + sag * (v * t.gen), 0.05) > 0.0:
+				adet += 1
+	return adet
 
 ## yeni bir araç koyar; renk verilmezse türüne uygun seçilir
 func yeni(tip: String, yer: Vector3, aci: float, renk = null) -> Dictionary:
@@ -39,7 +99,7 @@ func yakina(p: Vector3) -> void:
 		for t in 30:
 			var q: Vector3 = oyun._bos_yer(p, 6, 22)
 			var a := yeni(tip, q, randf() * TAU)
-			if _aciga_al(a.n, 6.0, tip) and a.n.position.distance_to(p) < 40:
+			if _aciga_al(a.n, 6.0, tip) and a.n.position.distance_to(p) < 40 and engel(a.n.position, 2.0, a) == 0.0:
 				break
 			arabalar.erase(a)
 			a.n.queue_free()
@@ -112,6 +172,7 @@ func _in() -> void:
 			oyun.poz = yer + d
 			break
 	n.visible = true
+	arac.birakildi = true
 	model.queue_free()
 	model = null
 	arac = null
@@ -166,6 +227,9 @@ func _ilerle(n: Node3D, y: float, dt: float) -> bool:
 	# yalnız daha çok saplanacaksa durur: duvar dibine park etmiş araç da çıkabilsin
 	var simdi := _carpar(n.position, Vector3(sin(n.rotation.y), 0, cos(n.rotation.y)), arac.tip)
 	if _carpar(yeni_yer, f, arac.tip) > simdi:
+		return false
+	var fs := Vector3(sin(n.rotation.y), 0, cos(n.rotation.y))
+	if _arac_carpar(yeni_yer, f) > _arac_carpar(n.position, fs):
 		return false
 	n.position = yeni_yer
 	oyun.yaw += y - n.rotation.y
@@ -253,44 +317,116 @@ func _kutu(ust: Node3D, b: Vector3, yer: Vector3, renk: Color, don := Vector3.ZE
 	m.size = b
 	return _parca(ust, m, yer, renk, don)
 func _otobus_kur() -> void:
+	var parca := _otobus_mesh()
 	for yol in oyun.H.get("otobus", []):
 		var uz := 0.0
 		for i in yol.size() - 1:
 			uz += Vector2(yol[i][0], yol[i][1]).distance_to(Vector2(yol[i + 1][0], yol[i + 1][1]))
 		if uz < 70.0 or otobusler.size() >= 3:
 			continue
-		var n := Node3D.new()
+		var n := MeshInstance3D.new()
+		n.mesh = parca
 		add_child(n)
-		# körüklü metrobüs
-		for z in [4.6, -4.6]:
-			_kutu(n, Vector3(2.55, 1.15, 8.6), Vector3(0, 0.95, z), Color(0.62, 0.66, 0.68))
-			_kutu(n, Vector3(2.5, 1.0, 8.5), Vector3(0, 2.02, z), Color(0.07, 0.11, 0.16))
-			for i in 5:
-				_kutu(n, Vector3(2.56, 1.0, 0.09), Vector3(0, 2.02, z - 4.0 + i * 2.0), Color(0.62, 0.66, 0.68))
-			_kutu(n, Vector3(2.55, 0.42, 8.6), Vector3(0, 2.73, z), Color(0.8, 0.82, 0.83))
-			_kutu(n, Vector3(2.57, 0.22, 8.61), Vector3(0, 1.4, z), Color(0.1, 0.45, 0.25))
-			for x in [-1.18, 1.18]:
-				for dz in [-2.8, 2.8]:
-					var c := CylinderMesh.new()
-					c.top_radius = 0.5
-					c.bottom_radius = 0.5
-					c.height = 0.32
-					_parca(n, c, Vector3(x, 0.5, z + dz), Color(0.04, 0.04, 0.045), Vector3(0, 0, PI / 2))
-		_kutu(n, Vector3(2.3, 2.3, 0.7), Vector3(0, 1.75, 0), Color(0.14, 0.14, 0.15))
-		otobusler.append({"n": n, "yol": yol, "uz": uz, "d": randf() * uz})
+		var o := {"n": n, "yol": yol, "uz": uz, "d": randf() * uz, "yon": 1.0, "v": 9.0, "dur": 0.0, "tikali": 0.0}
+		otobusler.append(o)
+		_otobus_yerlestir(o, 1.0)
+
+## körüklü metrobüs: tek ağ, iki ucu aynı (yön değiştirince dönmesi gerekmez)
+func _otobus_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var govde := Color(0.62, 0.66, 0.68)
+	var kutu := func(b: Vector3, yer: Vector3, renk: Color) -> void:
+		var m := BoxMesh.new()
+		m.size = b
+		_birlestir(st, m, Transform3D(Basis(), yer), renk)
+	var teker := CylinderMesh.new()
+	teker.top_radius = 0.5
+	teker.bottom_radius = 0.5
+	teker.height = 0.32
+	teker.radial_segments = 14
+	teker.rings = 0
+	for z in [4.6, -4.6]:
+		kutu.call(Vector3(2.55, 1.15, 8.6), Vector3(0, 0.95, z), govde)
+		kutu.call(Vector3(2.5, 1.0, 8.5), Vector3(0, 2.02, z), Color(0.07, 0.11, 0.16))
+		for i in 5:
+			kutu.call(Vector3(2.56, 1.0, 0.09), Vector3(0, 2.02, z - 4.0 + i * 2.0), govde)
+		kutu.call(Vector3(2.55, 0.42, 8.6), Vector3(0, 2.73, z), Color(0.8, 0.82, 0.83))
+		kutu.call(Vector3(2.57, 0.22, 8.61), Vector3(0, 1.4, z), Color(0.1, 0.45, 0.25))
+		for x in [-1.18, 1.18]:
+			for dz in [-2.8, 2.8]:
+				_birlestir(st, teker, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(x, 0.5, z + dz)), Color(0.04, 0.04, 0.045))
+	kutu.call(Vector3(2.3, 2.3, 0.7), Vector3(0, 1.75, 0), Color(0.14, 0.14, 0.15))
+	# iki uçta ön cam, farlar, tampon, hat tabelası ve aynalar
+	for yon in [1.0, -1.0]:
+		var z: float = yon * 8.92
+		kutu.call(Vector3(2.3, 1.25, 0.05), Vector3(0, 1.95, z), Color(0.09, 0.15, 0.22))
+		kutu.call(Vector3(0.05, 1.25, 0.06), Vector3(0, 1.95, z), Color(0.02, 0.02, 0.02))
+		kutu.call(Vector3(1.5, 0.3, 0.06), Vector3(0, 2.75, z), Color(0.95, 0.55, 0.05))
+		kutu.call(Vector3(2.6, 0.3, 0.2), Vector3(0, 0.5, z), Color(0.12, 0.12, 0.13))
+		for x in [-0.95, 0.95]:
+			kutu.call(Vector3(0.34, 0.18, 0.05), Vector3(x, 0.9, z), Color(1.0, 0.97, 0.82))
+			kutu.call(Vector3(0.12, 0.36, 0.14), Vector3(x * 1.48, 2.0, z - yon * 0.15), Color(0.06, 0.06, 0.07))
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.55
+	var am := st.commit()
+	am.surface_set_material(0, mat)
+	return am
+
+func _birlestir(st: SurfaceTool, m: PrimitiveMesh, t: Transform3D, renk: Color) -> void:
+	var a := m.get_mesh_arrays()
+	for i in a[Mesh.ARRAY_INDEX]:
+		st.set_color(renk)
+		st.set_normal(t.basis * a[Mesh.ARRAY_NORMAL][i])
+		st.add_vertex(t * a[Mesh.ARRAY_VERTEX][i])
+
+func _otobus_yerlestir(o: Dictionary, k: float) -> void:
+	var kalan_yol: float = o.d
+	var yol: Array = o.yol
+	for i in yol.size() - 1:
+		var a := Vector2(yol[i][0], yol[i][1])
+		var b := Vector2(yol[i + 1][0], yol[i + 1][1])
+		var l := a.distance_to(b)
+		if l > 0.01 and (kalan_yol <= l or i == yol.size() - 2):
+			var p := a.lerp(b, clampf(kalan_yol / l, 0.0, 1.0))
+			o.n.position = Vector3(p.x, 0, p.y)
+			o.n.rotation.y = lerp_angle(o.n.rotation.y, atan2(b.x - a.x, b.y - a.y), k)
+			return
+		kalan_yol -= l
+
+## önünde oyuncu ya da araç varsa durur
+func _otobus_onu_kapali(o: Dictionary) -> int:
+	var f: Vector3 = o.n.transform.basis.z * o.yon
+	var yerler := []
+	if oyun.ben and oyun.durum == "yer":
+		yerler.append([oyun.poz, 2])
+	for a in arabalar:
+		if not is_same(a, arac):
+			yerler.append([a.n.position, 1])
+	for y in yerler:
+		var g: Vector3 = y[0] - o.n.position
+		var i := g.dot(f)
+		if i > 6.0 and i < 17.0 and y[0].y < 2.0 and absf(g.x * f.z - g.z * f.x) < 2.0:
+			return y[1]
+	return 0
 
 func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
 	for o in otobusler:
-		o.d = fmod(o.d + 9.0 * dt, o.uz)
-		var k: float = o.d
-		var yol: Array = o.yol
-		for i in yol.size() - 1:
-			var a := Vector2(yol[i][0], yol[i][1])
-			var b := Vector2(yol[i + 1][0], yol[i + 1][1])
-			var l := a.distance_to(b)
-			if k <= l and l > 0.01:
-				var p := a.lerp(b, k / l)
-				o.n.position = Vector3(p.x, 0, p.y)
-				o.n.rotation.y = lerp_angle(o.n.rotation.y, atan2(b.x - a.x, b.y - a.y), minf(1.0, dt * 4.0))
-				break
-			k -= l
+		var onde := _otobus_onu_kapali(o)
+		o.dur = maxf(0.0, o.dur - dt)
+		o.v = move_toward(o.v, 0.0 if onde > 0 or o.dur > 0.0 else 9.0, dt * (16.0 if onde > 0 else 4.0))
+		# araç yolu kapatıp beklerse geri döner; oyuncuyu bekler
+		o.tikali = o.tikali + dt if onde == 1 else 0.0
+		if o.tikali > 6.0:
+			o.yon = -o.yon
+			o.tikali = 0.0
+		# hattın ucunda başa ışınlanmaz: durakta bekleyip geri gider
+		o.d += o.v * o.yon * dt
+		if o.d >= o.uz or o.d <= 0.0:
+			o.d = clampf(o.d, 0.0, o.uz)
+			o.yon = -o.yon
+			o.dur = 3.0
+		_otobus_yerlestir(o, minf(1.0, dt * 4.0))

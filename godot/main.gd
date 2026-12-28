@@ -151,8 +151,52 @@ func _ready() -> void:
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	katman.add_child(hud)
 	poz = _bos_yer(Vector3.ZERO, 0, 120)
+	_cozunurluk()
+	get_window().size_changed.connect(_cozunurluk)
 	if sinama != "":
 		_sinama()
+
+# ---------- kasma önleme ----------
+var kalite := 0      # 0: en iyi; kare hızı düştükçe artar
+var fps_t := -4.0    # açılışta ölçme
+var fps_kare := 0
+
+## telefonun tam ekran çözünürlüğünde 3B çizmek pahalıdır: hedef yükseklik aşılırsa küçültülür
+func _cozunurluk() -> void:
+	var y := float(mini(get_window().size.x, get_window().size.y))
+	var hedef: float = [720.0, 720.0, 640.0, 560.0][kalite]
+	get_viewport().scaling_3d_scale = clampf(hedef / maxf(y, 1.0), 0.5, 1.0)
+
+func _kalite_uygula() -> void:
+	_cozunurluk()
+	if kalite >= 1:
+		ortam.glow_enabled = false
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		gunes.directional_shadow_max_distance = 55
+	if kalite >= 2:
+		RenderingServer.directional_shadow_atlas_set_size(1024, true)
+		gunes.directional_shadow_max_distance = 40
+	if kalite >= 3:
+		gunes.shadow_enabled = false
+
+## oyun sırasında 3 saniyede bir kare hızına bakar, düşükse bir basamak hafifletir
+func _kare_izle() -> void:
+	var sn := Time.get_ticks_msec() / 1000.0
+	if durum != "yer" or sinama != "":
+		fps_t = -4.0
+		return
+	if fps_t < 0.0:
+		fps_t = sn
+		fps_kare = 0
+		return
+	fps_kare += 1
+	if sn - fps_t >= 3.0:
+		if fps_kare / (sn - fps_t) < 42.0 and kalite < 3:
+			kalite += 1
+			_kalite_uygula()
+		fps_t = sn
+		fps_kare = 0
 
 func _isik() -> void:
 	var gk := ShaderMaterial.new()
@@ -168,7 +212,7 @@ func _isik() -> void:
 	# gölgeler mosmor kalmasın: sıcak gri dolgu ışığı
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.62, 0.62, 0.64)
-	e.ambient_light_energy = 1.05
+	e.ambient_light_energy = 1.3
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_white = 4.0
@@ -373,9 +417,62 @@ func _bos_yer(merkez: Vector3, r0: float, r1: float) -> Vector3:
 		var r := randf_range(r0, r1 + t * 0.05)
 		var x := merkez.x + cos(a) * r
 		var z := merkez.z + sin(a) * r
-		if not icerde(x, z) and not dolu(x, z, 1.2) and yol_ag.get_point_path(_h(x, z), _h(0, 0), true).size() > 0 if yol_ag else not dolu(x, z, 1.2) and not icerde(x, z):
+		if not icerde(x, z) and not dolu(x, z, 1.2) and bagli(x, z):
 			return Vector3(x, 0, z)
 	return Vector3.ZERO
+
+## yaya ağının parçaları (adalar gibi birden çok olabilir): her soruda yol aramak yerine bir kez boyanır
+var bolge := PackedInt32Array()
+
+func parca(x: float, z: float) -> int:
+	if bolge.is_empty():
+		return 1
+	var h := _h(x, z)
+	return bolge[h.y * (gw / 2) + h.x]
+
+## küçük kapalı avlular ve duvar içleri sayılmaz
+func bagli(x: float, z: float) -> bool:
+	return parca(x, z) > 0
+
+## hedefe en yakın, aynı parçadaki açık nokta
+func _acik_nokta(p: Vector3, no: int) -> Vector3:
+	for r in range(2, 60, 3):
+		for k in 8:
+			var q := p + Vector3(sin(k * TAU / 8), 0, cos(k * TAU / 8)) * r
+			if parca(q.x, q.z) == no:
+				return q
+	return Vector3.INF
+
+func _bolge_kur(a: AStarGrid2D) -> void:
+	var w := gw / 2
+	var h := gh / 2
+	var kapali := PackedByteArray()
+	kapali.resize(w * h)
+	for j in h:
+		for i in w:
+			if a.is_point_solid(Vector2i(i, j)):
+				kapali[j * w + i] = 1
+	bolge.resize(w * h)
+	bolge.fill(0)
+	var no := 0
+	for bas in w * h:
+		if kapali[bas]:
+			continue
+		var yigin := PackedInt32Array([bas])
+		kapali[bas] = 1
+		var k := 0
+		while k < yigin.size():
+			var c := yigin[k]
+			k += 1
+			var x := c % w
+			for n in [c - w, c + w, c - 1 if x > 0 else -1, c + 1 if x < w - 1 else -1]:
+				if n >= 0 and n < w * h and not kapali[n]:
+					kapali[n] = 1
+					yigin.append(n)
+		if yigin.size() >= 400:
+			no += 1
+			for c in yigin:
+				bolge[c] = no
 
 func _h(x: float, z: float) -> Vector2i:
 	return Vector2i(clampi(int(floor((x + yarim.x) / 2.0)), 0, gw / 2 - 1), clampi(int(floor((z + yarim.y) / 2.0)), 0, gh / 2 - 1))
@@ -391,6 +488,7 @@ func _yollar() -> void:
 			if solid[k] + solid[k + 1] + solid[k + gw] + solid[k + gw + 1] > 1:
 				a.set_point_solid(Vector2i(i, j))
 	yol_ag = a
+	_bolge_kur(a)
 
 # ---------- trafik ve vapur ----------
 var dugum := {}
@@ -441,6 +539,14 @@ func _trafik_kur() -> void:
 			v.add_child(mi)
 		vapurlar.append([v, h])
 
+## önümdeki şeye göre izin verilen hız
+func _onde_hiz(ben_p: Vector3, ileri: Vector3, o: Vector3, pay: float) -> float:
+	var f := o - ben_p
+	var i := f.dot(ileri)
+	if i > 0 and i < pay + 6.0 and f.y < 3 and absf(f.x * ileri.z - f.z * ileri.x) < 1.9:
+		return maxf(0.0, (i - pay) * 1.6)
+	return 99.0
+
 func _arac_yerlestir(c: Dictionary, k: float) -> void:
 	var d: Vector2 = (c.b - c.a).normalized()
 	var p: Vector2 = c.a + d * c.s + Vector2(-d.y, d.x) * 1.6
@@ -454,16 +560,28 @@ func _trafik(dt: float) -> void:
 		var m: Node3D = c.n
 		var ileri := Vector3(sin(c.yaw), 0, cos(c.yaw))
 		var hedef: float = c.hiz
-		var onde := [poz]
+		var oyuncu := _onde_hiz(m.position, ileri, poz, 6.0)
+		var diger := c.hiz as float
 		for o in araclar:
-			if o != c and cos(o.yaw - c.yaw) > 0.5:
-				onde.append(o.n.position)
-		for o in onde:
-			var f: Vector3 = o - m.position
-			var i := f.dot(ileri)
-			if i > 0 and i < 11 and absf(f.x * ileri.z - f.z * ileri.x) < 1.9 and f.y < 3:
-				hedef = minf(hedef, maxf(0.0, (i - 6.0) * 1.6))
-		c.v += (hedef - c.v) * minf(1.0, dt * 3.5)
+			if o != c:
+				diger = minf(diger, _onde_hiz(m.position, ileri, o.n.position, 6.0))
+		# oyuncunun yol ortasında bıraktığı araçlar
+		for o in surus.arabalar:
+			if o.has("birakildi") and not is_same(o, surus.arac):
+				diger = minf(diger, _onde_hiz(m.position, ileri, o.n.position, 6.0))
+		for o in surus.otobusler:
+			diger = minf(diger, _onde_hiz(m.position, ileri, o.n.position, 12.0))
+		hedef = minf(hedef, minf(oyuncu, diger))
+		# kavşakta iki araç birbirini sonsuza dek beklemesin; oyuncuyu ise bekler
+		c.bekle = c.get("bekle", 0.0) + dt if c.v < 0.3 and diger < 0.3 else 0.0
+		if c.bekle > c.get("sabir", 4.0):
+			c.bekle = 0.0
+			c.sabir = randf_range(3.0, 7.0)
+			var t: Vector2 = c.a
+			c.a = c.b
+			c.b = t
+			c.s = maxf(0.0, c.a.distance_to(c.b) - c.s)
+		c.v += (hedef - c.v) * minf(1.0, dt * (6.0 if hedef < c.v else 2.5))
 		c.s += c.v * dt
 		var l: float = c.a.distance_to(c.b)
 		while c.s > l:
@@ -666,6 +784,7 @@ func _parasut_ac() -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	zaman += dt
+	_kare_izle()
 	mesaj_t -= dt
 	vurus -= dt
 	hasar -= dt
@@ -810,7 +929,10 @@ func _yuru(d: Vector3) -> void:
 	# duvara sıkışmışsa uzaklaşan yöne yürüyebilsin
 	var sikisik := kat.takili(poz.x, poz.z, 0.25)
 	var su_an := kat.aciklik(Vector2(poz.x, poz.z)) if sikisik else 0.0
+	var arac_once := surus.engel(poz, 0.3)
 	var gecer := func(x: float, z: float) -> bool:
+		if surus.engel(Vector3(x, poz.y, z), 0.3) > arac_once + 0.001:
+			return false
 		return not kat.takili(x, z, 0.25) or (sikisik and kat.aciklik(Vector2(x, z)) > su_an + 0.001)
 	if gecer.call(poz.x + d.x, poz.z):
 		poz.x += d.x
@@ -820,7 +942,7 @@ func _yuru(d: Vector3) -> void:
 		return
 	for a in [0.6, -0.6, 1.15, -1.15, 1.5, -1.5]:
 		var e := d.rotated(Vector3.UP, a)
-		if not kat.takili(poz.x + e.x * 3.0, poz.z + e.z * 3.0, 0.25):
+		if not kat.takili(poz.x + e.x * 3.0, poz.z + e.z * 3.0, 0.25) and surus.engel(poz + e, 0.3) <= arac_once:
 			poz += e
 			return
 
@@ -1194,7 +1316,16 @@ func _karar(d: Dictionary, avci: int) -> void:
 		d.merak = ses_yeri
 
 func _yol_ciz(a: Asker, hedef: Vector3) -> PackedVector2Array:
-	var y := yol_ag.get_point_path(_h(a.position.x, a.position.z), _h(hedef.x, hedef.z), true)
+	yol_butce -= 1
+	# uzak hedefe parça parça gidilir: tek karede uzun arama yapılmaz
+	var h := a.position.move_toward(hedef, 60.0)
+	# ulaşılamayan hedef bütün haritayı arattırır: aynı parçadaki en yakın noktaya çekilir
+	var no := parca(a.position.x, a.position.z)
+	if no > 0 and parca(h.x, h.z) != no:
+		h = _acik_nokta(h, no)
+		if h == Vector3.INF:
+			return PackedVector2Array()
+	var y := yol_ag.get_point_path(_h(a.position.x, a.position.z), _h(h.x, h.z))
 	if y.size() > 0:
 		y.remove_at(0)
 	return y
@@ -1284,7 +1415,7 @@ func _ilerle(d: Dictionary, hedef: Vector3, hiz: float, dt: float) -> bool:
 	var adim := y.normalized() * minf(hiz * dt, y.length())
 	if dolu(a.position.x + adim.x, a.position.z + adim.z, 0.2) and d.yol.size() <= 1:
 		return true
-	a.position += adim
+	_rakip_adim(a, adim)
 	a.rotation.y = lerp_angle(a.rotation.y, atan2(y.x, y.z), minf(1.0, dt * 10))
 	a.nisan = 0.0
 	return false
@@ -1351,8 +1482,11 @@ func _savun(d: Dictionary, dt: float) -> void:
 					_rakip_atesi(d, t, f.length())
 	a.oyna(anim, hiz if anim == "run" else 1.0)
 
+var yol_butce := 0
+
 func _dusman(dt: float) -> void:
 	ses_t -= dt
+	yol_butce = 2
 	var avci := 0
 	for d in dusmanlar:
 		if d.can > 0 and d.hedef is String:
@@ -1379,7 +1513,8 @@ func _dusman(dt: float) -> void:
 					_ses("adim%d" % (randi() % 5), a.position, -12.0)
 			continue
 		d.t -= dt
-		if d.t <= 0:
+		# bir karede en çok iki yol araması: sıradakiler sonraki kareye kalır
+		if d.t <= 0 and yol_butce > 0:
 			d.t = randf_range(0.8, 1.6)
 			if d.hedef is String:
 				avci -= 1
@@ -1431,7 +1566,7 @@ func _dusman(dt: float) -> void:
 			if y.length() < 0.5:
 				d.yol.remove_at(0)
 			else:
-				a.position += y.normalized() * (1.3 + 0.4 * zorluk) * dt
+				_rakip_adim(a, y.normalized() * (1.3 + 0.4 * zorluk) * dt)
 				if d.hedef == null:
 					a.rotation.y = lerp_angle(a.rotation.y, atan2(y.x, y.z), minf(1.0, dt * 8))
 					a.nisan = 0.0
@@ -1442,6 +1577,15 @@ func _dusman(dt: float) -> void:
 			if d.adim <= 0:
 				d.adim = 0.36 if d.mod != "" else 0.55
 				_ses("adim%d" % (randi() % 5), a.position, -13.0)
+
+## rakip araçların içinden geçmez, yanından dolanır
+func _rakip_adim(a: Asker, adim: Vector3) -> void:
+	var simdi := surus.engel(a.position, 0.25)
+	for aci in [0.0, 0.9, -0.9, 1.6, -1.6]:
+		var q: Vector3 = a.position + adim.rotated(Vector3.UP, aci)
+		if surus.engel(q, 0.25) <= simdi + 0.001 and (aci == 0.0 or not dolu(q.x, q.z, 0.2)):
+			a.position = q
+			return
 
 func _rakip_atesi(d: Dictionary, yer: Vector3, u: float) -> void:
 	var a: Asker = d.n

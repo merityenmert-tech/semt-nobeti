@@ -192,7 +192,7 @@ static func kur(oyun) -> Dictionary:
 	var zm := ShaderMaterial.new()
 	zm.shader = load("res://zemin.gdshader")
 	var ham := Image.new()
-	ham.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://veri/%s/zemin.dat" % oyun.ilce))
+	ham.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://veri/%s/zemin.dat" % oyun.ilce))
 	ham.generate_mipmaps()
 	zm.set_shader_parameter("zemin", ImageTexture.create_from_image(ham))
 	for k in ["asfalt", "kaldirim"]:

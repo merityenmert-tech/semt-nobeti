@@ -6,28 +6,39 @@ static func oku(yol: String) -> PackedByteArray:
 
 ## köşe başına 13 bayt; hucre>0 ise üçgenler karelere bölünür (görüş dışı olanlar çizilmesin)
 static func mesh(yol: String, mat: Material, hucre := 0.0) -> Dictionary:
+	# biçim (tools/paketle.py): "SN2", konum farklarının alt ve üst baytları, sonra normal, renk, tür sütunları
 	var d := oku("res://veri/%s.bin" % yol)
-	var n := d.size() / 13
+	var n := (d.size() - 4) / 13
 	var ad := yol.get_file()
 	var olcek := 20.0 if ad.begins_with("ufuk") or ad.begins_with("uzak") else 50.0
 	var parcalar := {}
+	var x := 0
+	var y := 0
+	var z := 0
+	var alt := 4
+	var ust := 4 + n * 3
+	var s := 4 + n * 6
+	var kose := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 	for t in range(0, n, 3):
-		var o := t * 13
-		var m := d[o + 12]
-		if m == 22 or (m >= 24 and m <= 26):
-			continue
+		for i in 3:
+			var q := t + i
+			x = (x + (d[alt + q] | (d[ust + q] << 8))) & 0xFFFF
+			y = (y + (d[alt + n + q] | (d[ust + n + q] << 8))) & 0xFFFF
+			z = (z + (d[alt + n * 2 + q] | (d[ust + n * 2 + q] << 8))) & 0xFFFF
+			kose[i] = Vector3((x ^ 0x8000) - 0x8000, (y ^ 0x8000) - 0x8000, (z ^ 0x8000) - 0x8000) / olcek
+		var m := d[s + n * 6 + t]
 		var k := Vector2i.ZERO
 		if hucre > 0.0:
-			k = Vector2i(floori(d.decode_s16(o) / olcek / hucre), floori(d.decode_s16(o + 4) / olcek / hucre))
+			k = Vector2i(floori(kose[0].x / hucre), floori(kose[0].z / hucre))
 		if not parcalar.has(k):
 			parcalar[k] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array()]
 		var p: Array = parcalar[k]
 		for i in 3:
-			var q := (t + i) * 13
-			p[0].append(Vector3(d.decode_s16(q), d.decode_s16(q + 2), d.decode_s16(q + 4)) / olcek)
-			p[1].append(Vector3(d.decode_s8(q + 6), d.decode_s8(q + 7), d.decode_s8(q + 8)) / 127.0)
-			p[2].append(Color8(d[q + 9], d[q + 10], d[q + 11]))
-			p[3].append(Vector2(d[q + 12], 0))
+			var q := s + t + i
+			p[0].append(kose[i])
+			p[1].append(Vector3(((d[q] ^ 0x80) - 0x80), ((d[q + n] ^ 0x80) - 0x80), ((d[q + n * 2] ^ 0x80) - 0x80)) / 127.0)
+			p[2].append(Color8(d[q + n * 3], d[q + n * 4], d[q + n * 5]))
+			p[3].append(Vector2(m, 0))
 	var sonuc := {}
 	for k in parcalar:
 		var a := []

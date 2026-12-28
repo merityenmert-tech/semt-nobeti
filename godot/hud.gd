@@ -15,10 +15,10 @@ func dugmeler() -> Dictionary:
 		d["magaza"] = Rect2(s.x - 440, 30, 190, 68)
 		d["karakter"] = Rect2(s.x - 230, 30, 190, 68)
 		for i in oyun.KAHRAMAN.size():
-			d["k%d" % i] = Rect2(40 + (i % 4) * 190, s.y - 250 + (i / 4) * 80, 178, 68)
+			d["k%d" % i] = Rect2(40 + (i % 4) * 190, s.y - 222 + (i / 4) * 80, 178, 68)
 		d["basla"] = Rect2(s.x - 330, s.y - 130, 290, 90)
 		for i in 3:
-			d["z%d" % i] = Rect2(210 + i * 171, 310, 163, 42)
+			d["z%d" % i] = Rect2(210 + i * 171, 308, 163, 38)
 		for i in oyun.ILCE.size():
 			d["i%d" % i] = Rect2(40 + (i % 8) * 150, 120 + (i / 8) * 46, 144, 42)
 		var hv := ["rastgele", "acik", "bulutlu", "yagmur", "kar", "firtina"]
@@ -270,8 +270,8 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, s.x, s.y - 290), Color(0.02, 0.04, 0.07, 0.35))
 		_yaz(Vector2(40, 70), "SEMT NÖBETİ 3D", 52, Color(1, 0.82, 0.25))
 		_yaz(Vector2(40, 108), "İstanbul sahil ilçeleri · hava: %s" % Hava.AD[oyun.hava.tur], 24)
-		_yaz(Vector2(40, s.y - 262), "Askerini seç", 22)
-		_yaz(Vector2(40, 339), "Zorluk:", 24, Color(1, 0.82, 0.25))
+		_yaz(Vector2(40, s.y - 228), "Askerini seç", 22)
+		_yaz(Vector2(40, 335), "Zorluk:", 24, Color(1, 0.82, 0.25))
 		_yaz(Vector2(730, 339), "Seviyen arttıkça rakipler güçlenir", 18, Color(0.85, 0.85, 0.85))
 		var p := Profil.yukle()
 		_yaz(Vector2(s.x - 610, 72), "%d ₺ · Seviye %d" % [p.para, Profil.seviye()], 22, Color(1, 0.82, 0.25), true)

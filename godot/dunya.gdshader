@@ -38,11 +38,11 @@ void fragment(){
 				if(dk<.22){c=mix(vec3(.45,.47,.48),vec3(.3,.36,.34),step(.11,dk))*(.8+.2*abs(sin(wp.y*26.)));ro=.55;me=.3;}
 				else{
 					// içerisi loş; camda gökyüzü ve karşı binaların yansıması
-					c=vec3(.2,.17,.14)+vec3(.3,.22,.12)*smoothstep(1.5,2.35,wp.y)*step(.55,dk);
+					c=vec3(.36,.32,.27)+vec3(.3,.22,.12)*smoothstep(1.5,2.35,wp.y)*step(.55,dk);
 					if(wp.y<1.25&&wp.y>.55){vec2 g=vec2(floor(a/.5),floor(wp.y/.35));float u=h(vec3(g,7.));if(u>.5&&fract(a/.5)>.2&&fract(wp.y/.35)<.7)c=mix(vec3(.2,.15,.1),vec3(h(vec3(g,1.)),h(vec3(g,2.)),h(vec3(g,3.))),.35);}
 					float yans=smoothstep(.55,.75,fract((a+wp.y*1.3)/3.7));
 					c=mix(c,vec3(.52,.62,.74),.22+.28*smoothstep(.8,2.3,wp.y)+.14*yans);
-					ro=.08;me=.3;nm=vec3(.5,.5,1.);
+					ro=.12;me=.08;nm=vec3(.5,.5,1.);
 					if(abs(x-.3)<.008||abs(x-.62)<.008||abs(x-.82)<.008||wp.y>2.27||wp.y<.42){c=vec3(.42,.36,.3);ro=.6;me=.2;}
 					if(x>.64&&x<.8&&abs(wp.y-1.1)<.03){c=vec3(.75);me=.8;ro=.2;}
 				}
@@ -63,13 +63,14 @@ void fragment(){
 	}else if(m==23){c=texture(tabela,K.xy).rgb;ro=.4;}
 	else if(m==3){ro=.22;me=.55;}
 	else if(m==5){c=K*(.92+.16*h(floor(wp*9.)));}
-	ALBEDO=(m==23)?c:pow(c,vec3(1.6))*1.15;
-	if(m==20||m==21)ALBEDO=c*c*1.1+c*.05;
+	ALBEDO=(m==23)?c:pow(c,vec3(1.35))*1.12;
+	if(m==20||m==21)ALBEDO=c*c*.65+c*.38;
 	ROUGHNESS=ro;METALLIC=me;SPECULAR=sp;
 	// yağmurda koyulaşıp parlar, karda yatay yüzeyler beyazlar
 	ALBEDO*=1.-islak*.22;ROUGHNESS=mix(ROUGHNESS,ROUGHNESS*.45,islak);
 	float ortu=kar*smoothstep(.55,.85,n.y)*smoothstep(.2,.45,h(floor(wp*1.6))*.35+kar*.5);
 	ALBEDO=mix(ALBEDO,vec3(.78,.8,.84),ortu);ROUGHNESS=mix(ROUGHNESS,.7,ortu);METALLIC*=1.-ortu;
+	if(m!=23)EMISSION=ALBEDO*.1*(1.-kar*.5);
 	vec3 B=vec3(0.,1.,0.);
 	if(m==20&&abs(n.y)<.5){vec3 t2=nm*2.-1.;n=normalize(n+T*t2.x*.7+B*t2.y*.7);}
 	NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
