@@ -15,7 +15,7 @@
   const VAKIT = {
     sabah: { ust: '#3d78c2', ufuk: '#cfe0ee', sis: '#c3d4e4', gunes: '#fff1d8', gk: 2.1, gok: '#bcd4f0', yer: '#776d60', ak: 1.5, yon: [.55, .55, .35] },
     aksam: { ust: '#4a6fa8', ufuk: '#ffd09a', sis: '#e8c3a0', gunes: '#ffb45e', gk: 2.6, gok: '#b9c4e0', yer: '#8a6a50', ak: 1.35, yon: [.85, .26, .2] },
-    gece: { ust: '#050a18', ufuk: '#2a3350', sis: '#1a2036', gunes: '#8fa8e0', gk: .5, gok: '#4a5a88', yer: '#2a2420', ak: .9, yon: [.3, .7, .2] },
+    gece: { ust: '#050a18', ufuk: '#2a3350', sis: '#1a2036', gunes: '#a8bdf0', gk: 1.1, gok: '#7f92cc', yer: '#5a4a3a', ak: 2.1, yon: [.3, .7, .2] },
   };
   let gokKubbe, gunesYonu;
   function sahneKur() {
@@ -213,7 +213,7 @@
   const zaman = {};
   function goster(el, html, sn) { el.innerHTML = html; el.style.opacity = 1; clearTimeout(zaman[el.id]); zaman[el.id] = setTimeout(() => el.style.opacity = 0, sn * 1000); }
   const hc = $('harita').getContext('2d'), kc = $('kadran').getContext('2d'), pc = $('profil').getContext('2d');
-  let semtAdi = '', hudT = 0, aciklikNo = -1;
+  let semtAdi = '', hudT = 0, aciklikNo = -1, golGoruldu = false;
   function kadran() {
     const x = kc; x.clearRect(0, 0, 280, 280);
     x.save(); x.translate(140, 140);
@@ -271,6 +271,7 @@
     const ad = D.semt(ben.s);
     if (ad !== semtAdi) { semtAdi = ad; $('semt').textContent = ad; if (sure > 2) goster($('yer'), ad, 2.4); }
     const i = ben.s / D.ADIM + 25, k = D.acikliklar.findIndex(a => a.ad && i >= a.bas && i <= a.son);
+    if (!golGoruldu && D.gol >= 0 && Math.abs(ben.s / D.ADIM - D.gol) < 15) { golGoruldu = true; goster($('yer'), 'Küçükçekmece Gölü', 3.5); }
     if (k >= 0 && k !== aciklikNo) { aciklikNo = k; goster($('yer'), D.acikliklar[k].ad, 3.5); }
   }
 
@@ -334,19 +335,29 @@
     $('gaz').classList.toggle('gizli', !!ayar.gaz);
     calisiyor = true;
   }
+  // gece farların yola vuran ışığı
+  function farIsigi() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
+    for (const gx of [44, 84]) { const g = x.createRadialGradient(gx, 180, 4, gx, 120, 130); g.addColorStop(0, '#fff2cc'); g.addColorStop(.45, '#8a7a50'); g.addColorStop(1, '#000'); x.globalCompositeOperation = 'lighter'; x.fillStyle = g; x.fillRect(0, 0, 128, 256); }
+    const m = new T.Mesh(new T.PlaneGeometry(11, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: .4, fog: false }));
+    m.position.set(0, .12, 16); m.rotation.y = Math.PI; m.renderOrder = 3;
+    return m;
+  }
   function hazirla() {
     sahneKur();
     araba = Araclar.yap('spor', env, '#1456d6'); sahne.add(araba);
+    if (ayar.vakit === 'gece') araba.add(farIsigi());
     ben.uz = araba.userData.uz; ben.gen = araba.userData.gen;
     konumla();
   }
   function bitir() {
     bitti = true;
+    const son = Math.round(puan), sonSure = sure;
     let en = 0;
-    try { en = +localStorage.getItem('e5puan') || 0; localStorage.setItem('e5puan', Math.max(en, puan | 0)); } catch (e) { /* kayıt yok */ }
+    try { en = +localStorage.getItem('e5puan') || 0; localStorage.setItem('e5puan', Math.max(en, son)); } catch (e) { /* kayıt yok */ }
     setTimeout(() => {
       $('menu').classList.remove('gizli'); $('oyun').classList.add('gizli'); calisiyor = false; Ses.sus();
-      $('aciklama').textContent = `Kadıköy’e vardın! Süre ${sureYaz(sure)} · Puan ${Math.round(puan).toLocaleString('tr')} · En iyi ${Math.max(en, puan | 0).toLocaleString('tr')}`;
+      $('aciklama').textContent = `Kadıköy’e vardın! Süre ${sureYaz(sonSure)} · Puan ${son.toLocaleString('tr')} · En iyi ${Math.max(en, son).toLocaleString('tr')}`;
       $('basla').textContent = 'TEKRAR'; $('basla').onclick = () => location.reload();
     }, 3000);
   }

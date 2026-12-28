@@ -1,0 +1,28 @@
+name: Yarış APK
+on:
+  workflow_dispatch:
+  push:
+    paths: [yaris/**, .github/workflows/yaris-apk.yml]
+permissions:
+  contents: write
+concurrency: yaris-apk
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - run: test -s yaris/www/veri.js && gradle -p yaris/android :app:assembleRelease --no-daemon
+      - name: İmzayı doğrula (güncelleme güvencesi)
+        run: |
+          APK=yaris/android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          GOT=$($BT/apksigner verify --print-certs $APK | awk '/SHA-256/{print $NF; exit}')
+          test "$GOT" = "$(cat android/imza.sha256)" || { echo "İmza değişmiş, yayın durduruldu"; exit 1; }
+          cp $APK istanbul-e5.apk
+      - name: Yayınla
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "yaris-v1.0.${GITHUB_RUN_NUMBER}" istanbul-e5.apk --title "İstanbul E-5 yarış 1.0.${GITHUB_RUN_NUMBER}" --notes "Avcılar–Kadıköy. Harita verisi © OpenStreetMap katkıcıları (ODbL)." --latest=false

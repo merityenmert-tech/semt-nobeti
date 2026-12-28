@@ -32,6 +32,9 @@ const Dunya = (() => {
     const o = (a.bas + a.son) >> 1, L = (a.son - a.bas) * ADIM;
     a.ad = lon(o) > 29.0 && lat(o) > 41.03 && L > 500 ? 'İstanbul Boğazı' : lon(o) < 28.8 ? 'Küçükçekmece Gölü' : lon(o) > 28.93 && lon(o) < 28.97 && L > 150 ? 'Haliç' : '';
   }
+  // göl kıyısından geçilen yer (etiket için)
+  let gol = -1;
+  for (let i = 0; i < N && gol < 0; i++) if (lon(i) < 28.8) for (const d of [-150, -90, 90, 150]) if (suMu(X[i], Z[i] + d)) { gol = i; break; }
   // yükseklik
   const Y = new Array(N);
   for (let k = 0; k < V.yuk.length - 1; k++) {
@@ -410,5 +413,5 @@ const Dunya = (() => {
       const g = parcaKur(no); acik.set(no, g); sahne.add(g); if (!hepsi) break;
     }
   }
-  return { kur, guncelle, yer, semt, suMu, N, ADIM, uzunluk: (N - 1) * ADIM, X, Z, Y, acikliklar, SERIT, KARSI, MB, SAG, SOL };
+  return { kur, guncelle, yer, semt, suMu, N, ADIM, uzunluk: (N - 1) * ADIM, gol, X, Z, Y, acikliklar, SERIT, KARSI, MB, SAG, SOL };
 })();
