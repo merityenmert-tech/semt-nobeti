@@ -238,6 +238,8 @@ const Dunya = (() => {
       x.putImageData(im, 0, 0);
     }, false);
     dalga.repeat.set(3200, 3200); M.su.normalMap = dalga; M.su.normalScale.set(.3, .3);
+    Sinema.islakYol(M.yol);
+    if (vakit === 'gece') { M.lamba.color.multiplyScalar(5); dukkan.emissive.multiplyScalar(2.2); for (const m of cephe) m.emissive.multiplyScalar(1.5); }
     const su = new T.Mesh(new T.PlaneGeometry(90000, 90000).rotateX(-Math.PI / 2), M.su); su.position.y = .2; sahne.add(su);
     ufuk();
     if (bogaz) kopru(bogaz);
@@ -429,5 +431,5 @@ const Dunya = (() => {
       const g = parcaKur(no); acik.set(no, g); sahne.add(g); if (!hepsi) break;
     }
   }
-  return { kur, guncelle, yer, semt, suMu, N, ADIM, uzunluk: (N - 1) * ADIM, gol, X, Z, Y, acikliklar, SERIT, KARSI, MB, SAG, SOL };
+  return { kur, acikYol: () => { const l = []; for (const g of acik.values()) for (const m of g.children) if (m.material === M.yol) l.push(m); return l; }, guncelle, yer, semt, suMu, N, ADIM, uzunluk: (N - 1) * ADIM, gol, X, Z, Y, acikliklar, SERIT, KARSI, MB, SAG, SOL };
 })();

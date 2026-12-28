@@ -38,6 +38,13 @@ canvas{display:block}
 .sec button.on{background:#e0901f}
 #basla{background:#ffc43d;color:#201400;font-size:6vh;align-self:flex-start;padding:2.4vh 6vw}
 #kaynak{font-size:2.6vh;opacity:.7}
+#kamera{right:3vw;top:26vh}
+.cekim #skor,.cekim #harita,.cekim #bilgi,.cekim #kadran,.cekim #kil{visibility:hidden}
+/* menü iki sütun */
+#menu:not(.gizli){display:grid;align-items:center;grid-template-columns:auto auto;align-content:center;justify-content:start;column-gap:3vw;row-gap:1.5vh}
+#menu h1,#menu p,#kaynak{grid-column:1/-1}
+#menu .sec{flex-wrap:nowrap}#menu .sec button{font-size:3.5vh;padding:1.5vh 1.7vw}#basla{grid-column:1/-1;justify-self:start}
+#menu h1{font-size:9vh}#menu h1 br{display:none}
 .gizli{display:none!important}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -51,14 +58,17 @@ canvas{display:block}
 <div id="kolalan"></div><div id="kol"><span class="g">GAZ</span><span class="f">FREN</span><span class="l">◄</span><span class="r">►</span><i></i></div>
 <div class="tus" id="nitro"><i></i>NİTRO</div>
 <div class="kucuk" id="durdur">MENÜ</div>
+<div class="kucuk" id="kamera">ALÇAK</div>
 </div>
 <div id="menu">
-<h1>İSTANBUL<br>E-5</h1>
+<h1>İSTANBUL <br>E-5</h1>
 <p id="aciklama">Avcılar’dan Kadıköy’e: gerçek güzergâh, gerçek bina yerleri, trafik ve metrobüs.</p>
 <div class="sec" id="s-bas"><button data-v="0" class="on">Avcılar</button><button data-v="0.33">Merter</button><button data-v="0.55">Haliç</button><button data-v="0.74">Boğaz Köprüsü</button></div>
 <div class="sec" id="s-trafik"><button data-v="0.55">Az trafik</button><button data-v="1" class="on">Normal</button><button data-v="1.6">Yoğun</button></div>
-<div class="sec" id="s-vakit"><button data-v="sabah">Sabah</button><button data-v="aksam" class="on">Gün batımı</button><button data-v="gece">Gece</button></div>
+<div class="sec" id="s-vakit"><button data-v="sabah">Sabah</button><button data-v="aksam">Gün batımı</button><button data-v="gece" class="on">Gece</button></div>
 <div class="sec" id="s-gaz"><button data-v="0" class="on">Gaz joystickle</button><button data-v="1">Otomatik gaz</button></div>
+<div class="sec" id="s-hava"><button data-v="yagmur" class="on">Yağmurlu</button><button data-v="acik">Açık</button></div>
+<div class="sec" id="s-grafik"><button data-v="sinema" class="on">Sinema görüntü</button><button data-v="hizli">Hızlı</button></div>
 <button id="basla">BAŞLA</button>
 <div id="kaynak">Harita verisi © OpenStreetMap katkıcıları (ODbL) · three.js (MIT)</div>
 </div>
@@ -66,5 +76,6 @@ canvas{display:block}
 <script src="veri.js"></script>
 <script src="araclar.js"></script>
 <script src="dunya.js"></script>
+<script src="sinema.js"></script>
 <script src="oyun.js"></script>
 </body></html>
