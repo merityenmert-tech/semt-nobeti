@@ -840,13 +840,8 @@ func _process(dt: float) -> void:
 			_in_yere(0.0)
 		ben.oyna("idle", 0)
 	elif durum == "yer" and surus.arac:
-		# araçta yön ve gaz ayrı düğmelerden gelir
-		var t: Dictionary = hud.tuslar()
-		var surgu := Vector2(float(t.sag) - float(t.sol), float(t.fren) - float(t.gaz))
-		surgu.x += float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A))
-		surgu.y += float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
-		if surgu == Vector2.ZERO and sinama != "":
-			surgu = gir
+		# araç da joystickle sürülür
+		var surgu: Vector2 = hud.surus_girdisi()
 		surus.sur(dt, surgu)
 		esya.guncelle(dt)
 		_dusman(dt)

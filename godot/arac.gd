@@ -25,8 +25,11 @@ static func mat(ad: String) -> StandardMaterial3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if ad.begins_with("#"):
 		m.albedo_color = Color(ad)
-		m.metallic = 0.45
-		m.roughness = 0.22
+		m.metallic = 0.65
+		m.roughness = 0.2
+		m.clearcoat_enabled = true
+		m.clearcoat = 1.0
+		m.clearcoat_roughness = 0.05
 	else:
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true

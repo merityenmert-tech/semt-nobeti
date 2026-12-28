@@ -1,4 +1,4 @@
-# Araç sürme (ayrı gaz / fren / yön düğmeleri), dönen tekerlek ve direksiyon, metrobüs
+# Araç sürme (joystickle), dönen tekerlek ve direksiyon, metrobüs
 class_name Surus
 extends Node3D
 var oyun
@@ -10,8 +10,49 @@ var teker_aci := 0.0
 var ic_gorunum := false
 var model: Node3D          # sürülen aracın parçalı görünümü
 var otobusler: Array = []
+var duman: CPUParticles3D
+
+## lastik dumanı: sert frende ve hızlı dönüşte arka tekerlerden
+func _duman_kur() -> void:
+	duman = CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.9, 0.9)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	var g := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.colors = PackedColorArray([Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.0)])
+	g.gradient = gr
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5, 0.5)
+	g.fill_to = Vector2(0.5, 0.0)
+	m.albedo_texture = g
+	q.material = m
+	duman.mesh = q
+	duman.amount = 36
+	duman.lifetime = 0.8
+	duman.local_coords = false
+	duman.emitting = false
+	duman.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	duman.emission_box_extents = Vector3(0.7, 0.05, 0.2)
+	duman.direction = Vector3.UP
+	duman.spread = 35.0
+	duman.gravity = Vector3(0, 0.4, 0)
+	duman.initial_velocity_min = 0.4
+	duman.initial_velocity_max = 1.2
+	duman.scale_amount_min = 0.7
+	duman.scale_amount_max = 1.8
+	duman.color = Color(0.78, 0.78, 0.8)
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	duman.color_ramp = ramp
+	add_child(duman)
 
 func kur() -> void:
+	_duman_kur()
 	# binanın içine taşan park halindeki araçlar açığa alınır, yer yoksa kaldırılır
 	for a in arabalar.duplicate():
 		var f := Vector3(sin(a.n.rotation.y), 0, cos(a.n.rotation.y))
@@ -141,7 +182,7 @@ func bin_in() -> void:
 	oyun.egik = false
 	oyun.durbun = false
 	oyun.ates_basili = false
-	oyun.bilgi("%s · GAZ, FREN ve ok düğmeleriyle sür" % Arac.TIP[a.tip].ad)
+	oyun.bilgi("%s · joystick: ileri gaz, geri fren, yanlara direksiyon" % Arac.TIP[a.tip].ad)
 
 func _acik(p: Vector3, f: Vector3, onu: float, tip: String) -> bool:
 	for i in int(onu * 5) + 1:
@@ -164,6 +205,7 @@ func _aciga_al(n: Node3D, onu: float, tip: String) -> bool:
 	return false
 
 func _in() -> void:
+	duman.emitting = false
 	var n: Node3D = arac.n
 	var sag := Vector3(-cos(n.rotation.y), 0, sin(n.rotation.y))
 	var yer: Vector3 = n.position
@@ -220,6 +262,9 @@ func sur(dt: float, gir: Vector2) -> void:
 				oyun._olum(d, f * signf(hiz) * 2.0, 1.0)
 				oyun.bilgi("Rakip etkisiz")
 	_parcalar(dt, t)
+	duman.position = n.position - f * (t.uz * 0.7) + Vector3(0, 0.25, 0)
+	duman.rotation.y = n.rotation.y
+	duman.emitting = (gaz < -0.5 and hiz > 8.0) or (absf(direksiyon) > 0.75 and absf(hiz) > 14.0)
 
 func _ilerle(n: Node3D, y: float, dt: float) -> bool:
 	var f := Vector3(sin(y), 0, cos(y))

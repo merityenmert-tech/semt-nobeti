@@ -21,7 +21,10 @@ void fragment(){
 	float sat=abs(c.r-c.b),ro=.9,me=0.;bool cim=c.g>c.r*1.15,yol=c.r<.36&&sat<.05;vec3 t2=vec3(0.,0.,1.),a;
 	float deniz=0.;
 	if(kumsal>.5&&ic&&!yol){for(int i=0;i<8;i++){float g=float(i)*.785;vec2 d=vec2(cos(g),sin(g))/(2.*yarim);deniz=max(deniz,max(texture(kiyi,uv+d*7.).r,texture(kiyi,uv+d*15.).r*.7));}}
-	if(yol){vec3 t=texture(asfalt,wp.xz/3.2).rgb;a=t*.6+c*.05;t2=texture(asfalt_n,wp.xz/3.2).rgb*2.-1.;ro=.75;}
+	if(yol){vec3 t=texture(asfalt,wp.xz/3.2).rgb;a=t*.6+c*.05;
+		// ince asfalt çatlakları
+		float cz=abs(nse(wp.xz*2.1+nse(wp.xz*7.)*.5)-.5);a*=1.-.3*smoothstep(.012,.003,cz)*smoothstep(.6,.74,nse(wp.xz*.17+3.));
+		t2=texture(asfalt_n,wp.xz/3.2).rgb*2.-1.;ro=.75;}
 	else if(deniz>.25+.2*nse(wp.xz*.3)){a=vec3(.42,.31,.17)*(.82+.3*nse(wp.xz*9.))*(.9+.2*nse(wp.xz*.6));ro=.95;a*=1.-.45*smoothstep(.8,1.,deniz);}
 	else if(cim){
 		// yeşil alan ve aralarındaki toprak; yağışta çamur

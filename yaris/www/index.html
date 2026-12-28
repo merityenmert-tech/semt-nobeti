@@ -17,13 +17,17 @@ canvas{display:block}
 #yer{left:0;right:0;top:20vh;text-align:center;font-size:8vh;font-weight:800;opacity:0;transition:opacity .6s}
 #kil{left:0;right:0;top:36vh;text-align:center;font-size:5vh;font-weight:700;color:#8fe8ff;opacity:0;transition:opacity .25s}
 #kil span{background:#0a1a2acc;padding:.6vh 2vw;border-radius:1vh}
-#kadran{right:calc(2vw + 46vh);bottom:2vh;width:28vh;height:28vh}
+#kadran{right:calc(4vw + 25vh);bottom:2vh;width:28vh;height:28vh}
 .tus{position:fixed;border-radius:50%;background:#0006;border:.4vh solid #fff5;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:4vh;width:21vh;height:21vh}
 .tus.on{background:#fff5}
-#sol{left:3vw;bottom:5vh}#sag{left:calc(3vw + 25vh);bottom:5vh}
-#gaz{right:2vw;bottom:5vh;background:#17803a99;width:25vh;height:25vh}
-#fren{right:calc(2vw + 28vh);bottom:3vh;background:#b3261e99;width:17vh;height:17vh;font-size:3.4vh}
-#nitro{right:5vw;bottom:34vh;background:#1565c099;width:16vh;height:16vh;font-size:3.2vh}
+#kolalan{position:fixed;left:0;bottom:0;width:48%;height:70%}
+#kol{position:fixed;width:38vh;height:38vh;border-radius:50%;background:#0005;border:.4vh solid #fff5;pointer-events:none;left:6vw;bottom:6vh}
+#kol i{position:absolute;left:50%;top:50%;width:15vh;height:15vh;margin:-7.5vh;border-radius:50%;background:#ffffffb0;box-shadow:0 0 2vh #0008}
+#kol span{position:absolute;font-weight:800;font-size:2.8vh;opacity:.85}
+#kol .g{left:0;right:0;top:2vh;text-align:center;color:#7dff9a}#kol .f{left:0;right:0;bottom:2vh;text-align:center;color:#ff8a80}
+#kol .l{left:2vh;top:44%}#kol .r{right:2vh;top:44%}
+#iz{inset:0;width:100%;height:100%;opacity:0}
+#nitro{right:4vw;bottom:8vh;background:#1565c099;width:22vh;height:22vh;font-size:4vh}
 #nitro i{position:absolute;inset:0;border-radius:50%;pointer-events:none}
 .kucuk{position:fixed;top:17vh;right:3vw;background:#0007;padding:1.2vh 2vw;border-radius:1vh;font-size:3.4vh;font-weight:700}
 #menu{position:fixed;inset:0;background:linear-gradient(90deg,#000c,#0004 60%,#0000);display:flex;flex-direction:column;justify-content:center;padding-left:7vw;gap:1.7vh}
@@ -43,8 +47,9 @@ canvas{display:block}
 <div class="hud" id="skor"><b id="puan">0</b><span id="sure">0:00</span></div>
 <div class="hud" id="yer"></div><div class="hud" id="kil"></div>
 <canvas class="hud" id="kadran" width="280" height="280"></canvas>
-<div class="tus" id="sol">◄</div><div class="tus" id="sag">►</div>
-<div class="tus" id="gaz">GAZ</div><div class="tus" id="fren">FREN</div><div class="tus" id="nitro"><i></i>NİTRO</div>
+<canvas class="hud" id="iz"></canvas>
+<div id="kolalan"></div><div id="kol"><span class="g">GAZ</span><span class="f">FREN</span><span class="l">◄</span><span class="r">►</span><i></i></div>
+<div class="tus" id="nitro"><i></i>NİTRO</div>
 <div class="kucuk" id="durdur">MENÜ</div>
 </div>
 <div id="menu">
@@ -53,7 +58,7 @@ canvas{display:block}
 <div class="sec" id="s-bas"><button data-v="0" class="on">Avcılar</button><button data-v="0.33">Merter</button><button data-v="0.55">Haliç</button><button data-v="0.74">Boğaz Köprüsü</button></div>
 <div class="sec" id="s-trafik"><button data-v="0.55">Az trafik</button><button data-v="1" class="on">Normal</button><button data-v="1.6">Yoğun</button></div>
 <div class="sec" id="s-vakit"><button data-v="sabah">Sabah</button><button data-v="aksam" class="on">Gün batımı</button><button data-v="gece">Gece</button></div>
-<div class="sec" id="s-gaz"><button data-v="0" class="on">Gaz düğmeyle</button><button data-v="1">Otomatik gaz</button></div>
+<div class="sec" id="s-gaz"><button data-v="0" class="on">Gaz joystickle</button><button data-v="1">Otomatik gaz</button></div>
 <button id="basla">BAŞLA</button>
 <div id="kaynak">Harita verisi © OpenStreetMap katkıcıları (ODbL) · three.js (MIT)</div>
 </div>

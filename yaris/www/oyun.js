@@ -55,6 +55,10 @@
   const ben = { s: 120, yan: 1.8, v: 0, aci: 0, yon: 0, nitro: 50, vites: 1, hasar: 0 };
   let araba, puan = 0, sure = 0, seri = 0, seriT = 0, sarsinti = 0, bitti = false, calisiyor = false;
   const tus = { sol: false, sag: false, gaz: false, fren: false, nitro: false };
+  // joystick: x yön, y ileri(-) / geri(+); yarım itişte yarım yön, yarım gaz
+  const kol = { x: 0, y: 0 };
+  const gazMiktari = () => ayar.gaz || tus.gaz ? 1 : kis(-kol.y / .55, 0, 1);
+  const frenMi = () => tus.fren || (kol.y > .45 && kol.y > Math.abs(kol.x) * .6);
 
   // ---- trafik ----
   const araclar = [];
@@ -159,16 +163,17 @@
 
   function surus(dt) {
     const once = { s: ben.s };
-    const gaz = (tus.gaz || ayar.gaz) && !tus.fren && !bitti, nitro = tus.nitro && ben.nitro > 0 && !bitti;
+    const fren = frenMi(), gm = fren || bitti ? 0 : gazMiktari(), gaz = gm > .05, nitro = tus.nitro && ben.nitro > 0 && !bitti;
     const azami = nitro ? 86 : 70;
-    if (gaz || nitro) ben.v += (nitro ? 17 : 10.5) * Math.max(.05, 1 - (ben.v / azami) ** 2) * dt;
+    if (gaz || nitro) ben.v += (nitro ? 17 : 10.5 * gm) * Math.max(.05, 1 - (ben.v / azami) ** 2) * dt;
     else ben.v -= (.9 + ben.v * .012) * dt;
-    if (tus.fren || bitti) ben.v -= (bitti ? 9 : 24) * dt;
+    if (fren || bitti) ben.v -= (bitti ? 9 : 24) * dt;
     if (ben.v > azami) ben.v -= (ben.v - azami) * dt;
     ben.v = Math.max(0, ben.v);
     ben.nitro = kis(ben.nitro + (nitro ? -22 : 1.5) * dt, 0, 100);
     // yön: hız arttıkça yumuşar; bırakınca yola paralel döner
-    const gir = (tus.sag ? 1 : 0) - (tus.sol ? 1 : 0);
+    const kx = Math.abs(kol.x) < .08 ? 0 : kis(kol.x / .75, -1, 1);
+    const gir = kis(kx * (.55 + .45 * Math.abs(kx)) + (tus.sag ? 1 : 0) - (tus.sol ? 1 : 0), -1, 1);
     ben.yon += kis(gir - ben.yon, -dt * (gir ? 4 : 7), dt * (gir ? 4 : 7));
     const hedefAci = ben.yon * .2 * (1 - kis((ben.v - 20) / 110, 0, .45));
     ben.aci += (hedefAci - ben.aci) * Math.min(1, dt * 6);
@@ -189,6 +194,51 @@
     yerlestir(araba, ben.s, ben.yan, false, -ben.aci);
     araba.rotation.z = ben.yon * kis(ben.v / 60, 0, 1) * .025;
     if (!bitti && ben.s > D.uzunluk - 120) bitir();
+  }
+
+  // ---- efektler: lastik dumanı, nitro alevi, hız çizgileri ----
+  const dumanlar = [];
+  let alevler = [], dumanSira = 0, dumanT = 0;
+  function efektKur() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, '#ffffffcc'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const doku = new T.CanvasTexture(c);
+    for (let i = 0; i < 28; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: doku, color: ayar.vakit === 'gece' ? '#59606e' : '#d8d8d8', transparent: true, depthWrite: false })); s.visible = false; s.userData.omur = 0; sahne.add(s); dumanlar.push(s); }
+    const koni = (r, l, renk, op) => new T.Mesh(new T.ConeGeometry(r, l, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -l / 2), new T.MeshBasicMaterial({ color: renk, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false }));
+    for (const gx of [-.49, .49]) { const a = new T.Group(); a.add(koni(.15, 1.5, '#ff7a1f', .7), koni(.075, .8, '#cfe6ff', .95)); a.position.set(gx, .38, -2.24); a.visible = false; araba.add(a); alevler.push(a); }
+  }
+  function efekt(dt) {
+    const nitro = tus.nitro && ben.nitro > 0 && !bitti;
+    for (const a of alevler) { a.visible = nitro; a.scale.set(1, 1, .8 + Math.random() * .45); }
+    const patinaj = (frenMi() && ben.v > 14) || (Math.abs(ben.yon) > .75 && ben.v > 30);
+    dumanT -= dt;
+    if (patinaj && dumanT <= 0) {
+      dumanT = .035;
+      for (const yan of [-.9, .9]) {
+        const s = dumanlar[dumanSira++ % dumanlar.length];
+        const p = D.yer(ben.s - 1.6, ben.yan + yan);
+        s.position.set(p.x, p.y + .25, p.z); s.userData.omur = 1; s.visible = true;
+      }
+    }
+    for (const s of dumanlar) {
+      if (!s.visible) continue;
+      const u = s.userData.omur -= dt * 1.7;
+      if (u <= 0) { s.visible = false; continue; }
+      s.position.y += dt * .9; s.scale.setScalar(.6 + (1 - u) * 2.6); s.material.opacity = u * .5;
+    }
+  }
+  const izc = $('iz');
+  function hizCizgileri() {
+    const g = kis((ben.v - 42) / 36, 0, 1) + (tus.nitro && ben.nitro > 0 ? .35 : 0);
+    izc.style.opacity = Math.min(1, g);
+    if (g <= 0) return;
+    const w = izc.width = 480, h = izc.height = 240, x = izc.getContext('2d');
+    x.strokeStyle = '#fff'; x.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, r = .62 + Math.random() * .3, u = .08 + Math.random() * .16, c = Math.cos(a) * w * .62, s = Math.sin(a) * h * .62;
+      x.globalAlpha = .1 + Math.random() * .25; x.lineWidth = 1 + Math.random();
+      x.beginPath(); x.moveTo(w / 2 + c * r, h * .46 + s * r); x.lineTo(w / 2 + c * (r + u), h * .46 + s * (r + u)); x.stroke();
+    }
   }
 
   // ---- kamera ----
@@ -293,8 +343,8 @@
       const sinir = [0, 16, 28, 40, 52, 63, 88], a = sinir[ben.vites - 1], devir = kis((ben.v - a) / (sinir[ben.vites] - a), 0, 1);
       const f = 42 + devir * 78 + ben.vites * 6, t = ac.currentTime;
       o1.frequency.setTargetAtTime(f, t, .04); o2.frequency.setTargetAtTime(f * .503, t, .04);
-      filtre.frequency.setTargetAtTime(260 + devir * 700 + (tus.gaz || ayar.gaz ? 350 : 0), t, .05);
-      g.gain.setTargetAtTime(calisiyor ? (tus.gaz || tus.nitro || ayar.gaz ? .11 : .06) : 0, t, .08);
+      filtre.frequency.setTargetAtTime(260 + devir * 700 + gazMiktari() * 350, t, .05);
+      g.gain.setTargetAtTime(calisiyor ? (gazMiktari() > .05 || tus.nitro ? .11 : .06) : 0, t, .08);
       ruzgar.gain.setTargetAtTime(calisiyor ? (ben.v / 80) ** 2 * .22 : 0, t, .1);
     }
     function patlat(frek, sn, ses, tip) {
@@ -312,7 +362,7 @@
   function kare(t) {
     if (!test) requestAnimationFrame(kare);
     const dt = test ? 1 / 30 : Math.min(.05, (t - onceki) / 1000 || .016); onceki = t;
-    if (calisiyor) { sure += bitti ? 0 : dt; seriT -= dt; surus(dt); trafik(dt); D.guncelle(ben.s); kameraGuncelle(dt); hud(dt); Ses.guncelle(); }
+    if (calisiyor) { sure += bitti ? 0 : dt; seriT -= dt; surus(dt); trafik(dt); D.guncelle(ben.s); kameraGuncelle(dt); efekt(dt); hizCizgileri(); hud(dt); Ses.guncelle(); }
     renderer.render(sahne, kamera);
     // kare hızı düşerse çözünürlüğü azaltır
     if (calisiyor && !test) { kareSayisi++; kareT += dt; if (kareT > 3) { if (kareSayisi / kareT < 40 && oran > .8) { oran -= .2; renderer.setPixelRatio(oran); boyut(); } kareSayisi = 0; kareT = 0; } }
@@ -332,7 +382,7 @@
     try { localStorage.setItem('e5ayar', JSON.stringify(ayar)); } catch (e) { /* kayıt tutulamayabilir */ }
     Ses.ac();
     $('menu').classList.add('gizli'); $('oyun').classList.remove('gizli');
-    $('gaz').classList.toggle('gizli', !!ayar.gaz);
+    document.querySelector('#kol .g').textContent = ayar.gaz ? 'OTO GAZ' : 'GAZ';
     calisiyor = true;
   }
   // gece farların yola vuran ışığı
@@ -348,6 +398,7 @@
     araba = Araclar.yap('spor', env, '#1456d6'); sahne.add(araba);
     if (ayar.vakit === 'gece') araba.add(farIsigi());
     ben.uz = araba.userData.uz; ben.gen = araba.userData.gen;
+    efektKur();
     konumla();
   }
   function bitir() {
@@ -361,7 +412,30 @@
       $('basla').textContent = 'TEKRAR'; $('basla').onclick = () => location.reload();
     }, 3000);
   }
-  for (const k of Object.keys(tus)) {
+  {
+    const alan = $('kolalan'), el = $('kol'), top = el.lastElementChild;
+    let id = null, mx = 0, my = 0;
+    const oynat = e => {
+      const r = el.offsetWidth * .34;
+      let x = (e.clientX - mx) / r, y = (e.clientY - my) / r;
+      const u = Math.hypot(x, y); if (u > 1) { x /= u; y /= u; }
+      kol.x = x; kol.y = y; top.style.transform = `translate(${x * r}px,${y * r}px)`;
+    };
+    // parmağın değdiği yer merkez olur
+    alan.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (id !== null) return;
+      id = e.pointerId; alan.setPointerCapture(id);
+      const w = el.offsetWidth / 2;
+      mx = kis(e.clientX, w, innerWidth * .48); my = kis(e.clientY, innerHeight * .35, innerHeight - w);
+      el.style.left = (mx - w) + 'px'; el.style.bottom = (innerHeight - my - w) + 'px'; oynat(e);
+    });
+    alan.addEventListener('pointermove', e => { if (e.pointerId === id) oynat(e); });
+    for (const ad of ['pointerup', 'pointercancel', 'lostpointercapture']) alan.addEventListener(ad, e => {
+      if (e.pointerId !== id) return;
+      id = null; kol.x = kol.y = 0; top.style.transform = ''; el.style.left = el.style.bottom = '';
+    });
+  }
+  for (const k of ['nitro']) {
     const el = $(k);
     el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); tus[k] = true; el.classList.add('on'); });
     for (const ad of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ad, () => { tus[k] = false; el.classList.remove('on'); });
@@ -380,5 +454,5 @@
   hazirla(); vakitKurulu = ayar.vakit;
   requestAnimationFrame(kare);
   if (sessionStorage.getItem('e5basla')) { sessionStorage.removeItem('e5basla'); basla(); }
-  if (test) window.oyunTest = { basla, ben, tus, ayar, araclar, git: s => { ben.s = s; yumusakKam.ilk = true; D.guncelle(s, true); for (let i = 0; i < 8; i++) D.guncelle(s); trafikKur(); }, adim: n => { for (let i = 0; i < n; i++) { sure += 1 / 30; seriT -= 1 / 30; surus(1 / 30); trafik(1 / 30); D.guncelle(ben.s); kameraGuncelle(1 / 30); hud(1 / 30); } renderer.render(sahne, kamera); }, bilgi: () => ({ s: ben.s, v: ben.v, yan: ben.yan, puan, hasar: ben.hasar, ucgen: renderer.info.render.triangles, cizim: renderer.info.render.calls, uzunluk: D.uzunluk, acik: D.acikliklar.map(a => [a.ad, a.bas * 8, a.son * 8]) }) };
+  if (test) window.oyunTest = { basla, ben, kol, tus, ayar, araclar, git: s => { ben.s = s; yumusakKam.ilk = true; D.guncelle(s, true); for (let i = 0; i < 8; i++) D.guncelle(s); trafikKur(); }, adim: n => { for (let i = 0; i < n; i++) { sure += 1 / 30; seriT -= 1 / 30; surus(1 / 30); trafik(1 / 30); D.guncelle(ben.s); kameraGuncelle(1 / 30); efekt(1 / 30); hizCizgileri(); hud(1 / 30); } renderer.render(sahne, kamera); }, bilgi: () => ({ s: ben.s, v: ben.v, yan: ben.yan, puan, hasar: ben.hasar, ucgen: renderer.info.render.triangles, cizim: renderer.info.render.calls, uzunluk: D.uzunluk, acik: D.acikliklar.map(a => [a.ad, a.bas * 8, a.son * 8]) }) };
 })();

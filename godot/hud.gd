@@ -27,10 +27,6 @@ func dugmeler() -> Dictionary:
 	elif oyun.durum == "heli" or oyun.durum == "atla":
 		d["atla"] = Rect2(s.x - 240, s.y - 240, 180, 180)
 	elif oyun.durum == "yer" and oyun.surus.arac:
-		d["sol"] = Rect2(40, s.y - 190, 140, 140)
-		d["sag"] = Rect2(210, s.y - 190, 140, 140)
-		d["gaz"] = Rect2(s.x - 190, s.y - 260, 150, 150)
-		d["fren"] = Rect2(s.x - 360, s.y - 170, 130, 130)
 		d["bin"] = Rect2(s.x / 2 - 130, 84, 120, 62)
 		d["gorunum"] = Rect2(s.x / 2 + 10, 84, 190, 62)
 	elif oyun.durum == "yer":
@@ -147,13 +143,6 @@ func _input(e: InputEvent) -> void:
 			if e.index == bak_id:
 				bak_id = -1
 	elif e is InputEventScreenDrag:
-		# direksiyon parmağı kaldırılmadan sağdan sola kaydırılabilir
-		if basili.get(e.index, "") in ["sol", "sag", "gaz", "fren"]:
-			var d := dugmeler()
-			for ad in ["sol", "sag", "gaz", "fren"]:
-				if d.has(ad) and d[ad].grow(12).has_point(e.position):
-					basili[e.index] = ad
-			return
 		if e.index == sol_id:
 			sol_nokta = e.position
 			oyun.hareket = ((e.position - sol_merkez) / 90.0).limit_length(1.0)
@@ -170,12 +159,14 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and not e.pressed:
 		oyun.ates_basili = false
 
-func tuslar() -> Dictionary:
-	var t := {"sol": false, "sag": false, "gaz": false, "fren": false}
-	for ad in basili.values():
-		if t.has(ad):
-			t[ad] = true
-	return t
+## sürüş girdisi: joystickte x yön, y ileri(-) / geri(+); çapraz itişte tam gaz + tam yön
+func surus_girdisi() -> Vector2:
+	var h: Vector2 = oyun.hareket
+	var x := 0.0 if absf(h.x) < 0.08 else clampf(h.x / 0.75, -1.0, 1.0)
+	var y := clampf(h.y / 0.6, -1.0, 1.0)
+	if y > 0.0 and absf(h.y) < absf(h.x) * 0.6:
+		y = 0.0
+	return Vector2(x * (0.55 + 0.45 * absf(x)), y)
 
 var biten: Array = []
 var dukkan: Dukkan
@@ -315,6 +306,15 @@ func _draw() -> void:
 				_yaz(r.get_center() + Vector2(0, 7 + (j - (satir.size() - 1) / 2.0) * 22), satir[j], 20, Color.WHITE, true)
 	if oyun.durum == "menu":
 		return
+	if sol_id < 0 and oyun.durum == "yer" and oyun.surus.arac:
+		var km := Vector2(170, s.y - 150)
+		draw_circle(km, 95, Color(0, 0, 0, 0.3))
+		draw_arc(km, 95, 0, TAU, 48, Color(1, 1, 1, 0.35), 3)
+		draw_circle(km, 40, Color(1, 1, 1, 0.6))
+		_yaz(km + Vector2(0, -62), "GAZ", 20, Color(0.5, 1.0, 0.6), true)
+		_yaz(km + Vector2(0, 76), "FREN", 20, Color(1.0, 0.55, 0.5), true)
+		_yaz(km + Vector2(-70, 7), "◄", 22, Color.WHITE, true)
+		_yaz(km + Vector2(70, 7), "►", 22, Color.WHITE, true)
 	if sol_id >= 0:
 		draw_circle(sol_merkez, 90, Color(1, 1, 1, 0.12))
 		draw_circle(sol_merkez + (sol_nokta - sol_merkez).limit_length(90), 40, Color(1, 1, 1, 0.4))

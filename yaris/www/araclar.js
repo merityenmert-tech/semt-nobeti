@@ -129,8 +129,10 @@ const Araclar = (() => {
     digerMat || (digerMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .35, envMap: env, envMapIntensity: .8 }));
     renk || (renk = BOYA[tur][Math.random() * BOYA[tur].length | 0]);
     const m = boyaMat[renk] || (boyaMat[renk] = new T.MeshStandardMaterial({ color: renk, roughness: .24, metalness: .55, envMap: env, envMapIntensity: 1 }));
+    // oyuncunun arabasında vernikli metalik boya (üstte ayrı parlak kat)
+    const boya = tur === 'spor' ? new T.MeshPhysicalMaterial({ color: renk, roughness: .38, metalness: .75, clearcoat: 1, clearcoatRoughness: .04, envMap: env, envMapIntensity: 1.25 }) : m;
     const o = new T.Group();
-    o.add(new T.Mesh(g.govde, m), new T.Mesh(g.diger, digerMat));
+    o.add(new T.Mesh(g.govde, boya), new T.Mesh(g.diger, digerMat));
     const golge = new T.Mesh(new T.PlaneGeometry(g.gen + .7, g.uz + .8).rotateX(-Math.PI / 2), yap.golge || (yap.golge = golgeMat()));
     golge.position.y = .03; golge.renderOrder = 2; o.add(golge);
     o.userData = { uz: g.uz, gen: g.gen };

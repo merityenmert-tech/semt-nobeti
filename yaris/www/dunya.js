@@ -165,6 +165,14 @@ const Dunya = (() => {
       for (const y of [-3.6, 0, 3.6, -27.3, -23.7, -20.1]) cizgi(y, '#e9e9e4', true);
       for (const y of [-7.0, 7.3, -30.9, -16.7]) cizgi(y, '#e9e9e4');
       cizgi(-11.5, '#e8b51e'); cizgi(8.6, '#e9e9e4');
+      // asfalt çatlakları ve yamalar
+      for (let k = 0; k < 90; k++) {
+        let cx = px(-31 + Math.random() * 39), cy = Math.random() * H;
+        x.strokeStyle = Math.random() < .75 ? '#14151988' : '#ffffff22'; x.lineWidth = 1 + Math.random() * 2; x.beginPath(); x.moveTo(cx, cy);
+        for (let i = 0; i < 9; i++) { cx += (Math.random() - .5) * 26; cy += (Math.random() - .2) * 14; x.lineTo(cx, cy); }
+        x.stroke();
+      }
+      for (let k = 0; k < 7; k++) { x.fillStyle = '#1c1d2240'; x.fillRect(px(-30 + Math.random() * 36), Math.random() * (H - 60), 40 + Math.random() * 90, 20 + Math.random() * 40); }
     });
   }
 
@@ -223,6 +231,13 @@ const Dunya = (() => {
       lamba: new T.MeshBasicMaterial({ color: gece || vakit === 'aksam' ? '#ffe2a8' : '#dfe4ea' }),
       su: new T.MeshStandardMaterial({ color: '#2d6f93', roughness: .16, metalness: .65, envMap: env, envMapIntensity: 1.1 }),
     };
+    // dalga kabartması: tekrarlı gürültüden normal haritası, her karede kaydırılır
+    const dalga = tuval(128, 128, (x) => {
+      const im = x.createImageData(128, 128), h = (i, j) => { const u = i * Math.PI / 64, v = j * Math.PI / 64; return Math.sin(3 * u + 2 * v) + .6 * Math.sin(5 * v - 4 * u + 1) + .35 * Math.sin(11 * u + 7 * v + 2); };
+      for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const k = (j * 128 + i) * 4; im.data[k] = 128 + (h(i - 1, j) - h(i + 1, j)) * 120; im.data[k + 1] = 128 + (h(i, j - 1) - h(i, j + 1)) * 120; im.data[k + 2] = 255; im.data[k + 3] = 255; }
+      x.putImageData(im, 0, 0);
+    }, false);
+    dalga.repeat.set(3200, 3200); M.su.normalMap = dalga; M.su.normalScale.set(.3, .3);
     const su = new T.Mesh(new T.PlaneGeometry(90000, 90000).rotateX(-Math.PI / 2), M.su); su.position.y = .2; sahne.add(su);
     ufuk();
     if (bogaz) kopru(bogaz);
@@ -407,6 +422,7 @@ const Dunya = (() => {
   // görünen parçalar: her karede en çok bir yenisi kurulur
   const acik = new Map();
   function guncelle(s, hepsi) {
+    const t = M && M.su.normalMap; if (t) { const z = performance.now() / 1000; t.offset.set(z * .11 % 1, z * .07 % 1); }
     const o = Math.min(sayi - 1, Math.max(0, s / ADIM / PARCA | 0));
     for (const [no, g] of acik) if (no < o - 2 || no > o + 5) { sahne.remove(g); g.traverse(m => m.geometry && m.geometry.dispose()); acik.delete(no); }
     for (const no of [o, o + 1, o + 2, o - 1, o + 3, o + 4, o + 5]) if (no >= 0 && no < sayi && !acik.has(no)) {
